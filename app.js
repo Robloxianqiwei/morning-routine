@@ -6,11 +6,11 @@
   const DAY_KEYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
   const DAY_NAMES = { sun: "Sunday", mon: "Monday", tue: "Tuesday", wed: "Wednesday", thu: "Thursday", fri: "Friday", sat: "Saturday" };
 
-  // ?day=sat previews another day (for checking the config). Its progress is kept apart from the real day's.
+  // ?day=sat previews another day (for checking the config). Previews never touch the real day's progress.
   const params = new URLSearchParams(location.search);
   const DAY_OVERRIDE = DAY_KEYS.includes(params.get("day")) ? params.get("day") : null;
+  const SLOT = DAY_OVERRIDE ? "-preview" : "";
 
-  const SLOT = DAY_OVERRIDE ? "-preview" : "";   // previews never touch the real day's progress
   const view = document.getElementById("view");
   const tabsEl = document.getElementById("tabs");
 
@@ -22,6 +22,7 @@
     headphones: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3.5" y="14" width="4" height="6.5" rx="1.6"/><rect x="16.5" y="14" width="4" height="6.5" rx="1.6"/></svg>',
     skipped: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10"/></svg>',
     trash: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V5h4v2M7 7l1 12.5h8L17 7"/></svg>',
+    moon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.2 14.6A8.4 8.4 0 0 1 9.4 3.8a8.4 8.4 0 1 0 10.8 10.8Z"/></svg>',
   };
 
   /* ---------------- storage ---------------- */
@@ -44,7 +45,14 @@
   const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   const parseYMD = (s) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
   const dayNumber = (d) => Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000);
-  const parseHM = (s) => { const [h, m] = String(s).trim().split(":").map(Number); return { h, m: m || 0 }; };
+  const isClock = (t) => /^\d{1,2}:\d{2}/.test(String(t || "").trim());
+  function parseHM(s) {
+    const str = String(s).trim();
+    let [h, m] = str.split(":").map((x) => parseInt(x, 10));
+    if (/pm/i.test(str) && h < 12) h += 12;
+    if (/am/i.test(str) && h === 12) h = 0;
+    return { h, m: m || 0 };
+  }
   const fmtHM = (s) => { const { h, m } = parseHM(s); return `${((h + 11) % 12) + 1}:${pad(m)}`; };
   const fmtWindow = (t) => { const [a, b] = t.split("-"); return b ? `${fmtHM(a)} – ${fmtHM(b)}` : fmtHM(a); };
   const shortDate = (d) => d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
@@ -58,7 +66,7 @@
     return { now, dayKey, dateKey: ymd(now) + (DAY_OVERRIDE ? ":" + DAY_OVERRIDE : "") };
   }
   const nextDay = (key) => DAY_KEYS[(DAY_KEYS.indexOf(key) + 1) % 7];
-  const isWeekday = (key) => C.weekdays.includes(key);
+  const nightFor = (dayKey) => C.tonight.nights[C.tonight.byDay[dayKey]];
 
   /* ---------------- settings ---------------- */
 
@@ -87,54 +95,74 @@
     return { isEasy, next };
   }
 
-  /* ---------------- building today's steps ---------------- */
+  /* ---------------- building steps ---------------- */
 
   const fill = (str, vars) => String(str || "").replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? "").trim();
 
-  function buildSteps(dayKey) {
+  // mode: "today" (the day's morning) or "tonight" (that evening's night plan)
+  function buildSteps(mode, dayKey) {
     const day = C.days[dayKey];
-    const vars = { workout: day.workout || "", workoutNote: day.workoutNote || "" };
-    const main = (C.routines[day.routine] || []).map((s, i) => ({ ...s, id: "s" + i }));
-    const extras = (day.extras || []).map((k) => ({ ...C.extras[k], id: "x-" + k, extra: true }));
-    return [...main, ...extras].map((s) => {
-      let step = { ...s };
-      if (!isWeekday(dayKey) && s.weekend) step = { ...step, ...s.weekend };
-      delete step.weekend;
-      step.name = fill(step.name, vars);
-      step.details = fill(step.details, vars);
-      return step;
-    });
+    const vars = { tonal: day.tonal || "", tonalNote: day.tonalNote || "" };
+    const raw = mode === "today"
+      ? (day.steps || (C.days[day.sameAs] || {}).steps || [])
+      : nightFor(dayKey).steps;
+    return raw
+      .filter((s) => !(s.skipOn || []).includes(dayKey))
+      .map((s, i) => ({ ...s, id: (mode === "today" ? "s" : "n") + i, name: fill(s.name, vars), details: fill(s.details, vars) }));
+  }
+
+  function resolveItem(item, tomorrowKey) {
+    const tom = C.days[tomorrowKey];
+    if (item.type === "tonal") {
+      return tom.tonal
+        ? { ...item, note: `Tomorrow: ${[tom.tonal, tom.tonalNote].filter(Boolean).join(" · ")}` }
+        : { ...item, note: "Nothing to queue: no Tonal tomorrow", disabled: true };
+    }
+    if (item.type === "bha") {
+      return isShaveDay(tomorrowKey)
+        ? { ...item, note: "Skip tonight: tomorrow is a shave day", disabled: true }
+        : { ...item, note: item.note ? `OK tonight · ${item.note}` : "OK tonight" };
+    }
+    return item;
   }
 
   function groupsFor(step, dayKey) {
+    const day = C.days[dayKey];
+    const tomorrowKey = nextDay(dayKey);
     return (step.checklists || []).map((g, gi) => {
       const group = typeof g === "string" ? C.checklists[g] : g;
       if (!group) return null;
-      const items = group.items
-        .map((it, idx) => ({ ...(typeof it === "string" ? { text: it } : it), idx }))
-        .filter((it) => !it.shaveOnly || isShaveDay(dayKey));
+      let items = group.items
+        .map((it, idx) => ({ ...(typeof it === "string" ? { text: it } : it), idx: String(idx) }))
+        .filter((it) => !it.shaveOnly || isShaveDay(dayKey))
+        .filter((it) => !it.tonalOnly || day.tonal);
+      if (group.nightExtras) {
+        const extras = (C.tonight.extrasByNight[dayKey] || []).map((text, i) => ({ text, idx: "x" + i, hl: true }));
+        items = [...extras, ...items];
+      }
+      items = items.map((it) => resolveItem(it, tomorrowKey));
       return { key: typeof g === "string" ? g : "g" + gi, title: group.title, items };
     }).filter(Boolean);
   }
 
   /* ---------------- per-day state (resets each new day) ---------------- */
 
-  function todayState(c) {
-    let st = store.get("today" + SLOT, null);
-    if (!st || st.key !== c.dateKey) {
-      st = { key: c.dateKey, cur: 0, status: {}, checks: {}, history: [] };
-      store.set("today" + SLOT, st);
+  function stepState(mode, c, steps) {
+    const key = mode + SLOT;
+    const sig = steps.map((s) => s.name).join("|");
+    let st = store.get(key, null);
+    if (!st || st.key !== c.dateKey || st.sig !== sig || !st.status) {
+      st = { key: c.dateKey, sig, cur: 0, status: {}, checks: {}, history: [] };
+      store.set(key, st);
     }
     return st;
   }
+  const saveState = (mode, st) => store.set(mode + SLOT, st);
 
-  function tonightState(c) {
-    let st = store.get("tonight" + SLOT, null);
-    if (!st || st.key !== c.dateKey) {
-      st = { key: c.dateKey, checks: {} };
-      store.set("tonight" + SLOT, st);
-    }
-    return st;
+  function load(mode) {
+    const c = ctx();
+    const steps = buildSteps(mode, c.dayKey);
+    return { c, steps, st: stepState(mode, c, steps) };
   }
 
   function progressLog() {
@@ -143,63 +171,83 @@
 
   /* ---------------- UI state ---------------- */
 
-  const ui = { tab: "today", listOpen: false, animating: false, lastDateKey: null };
+  const ui = { tab: "today", listOpen: { today: false, tonight: false }, animating: false, lastDateKey: null };
 
   /* =====================================================================
-     TODAY
+     STEP SCREENS (Today + Tonight)
      ===================================================================== */
 
-  function countdownInfo(c) {
-    if (!isWeekday(c.dayKey)) return null;
-    const { h, m } = parseHM(C.leaveTime);
-    const leave = new Date(c.now);
-    leave.setHours(h, m, 0, 0);
-    const mins = Math.ceil((leave - c.now) / 60000);
+  function countdownTarget(mode, c) {
+    if (mode === "today") {
+      const t = C.days[c.dayKey].leave;
+      return t ? { t, word: "Leave" } : null;
+    }
+    return { t: nightFor(c.dayKey).lightsOut, word: "Lights out" };
+  }
+
+  function countdownInfo(mode, c) {
+    const tg = countdownTarget(mode, c);
+    if (!tg) return null;
+    const { h, m } = parseHM(tg.t);
+    const at = new Date(c.now);
+    at.setHours(h, m, 0, 0);
+    const mins = Math.ceil((at - c.now) / 60000);
     if (mins > 0) {
       const H = Math.floor(mins / 60), M = mins % 60;
-      return { label: `Leave ${fmtHM(C.leaveTime)} in`, value: H ? `${H}h ${M}m` : `${M} min`, cls: mins <= 15 ? "soon" : "" };
+      return { label: `${tg.word} ${fmtHM(tg.t)} in`, value: H ? `${H}h ${M}m` : `${M} min`, cls: mins <= 15 ? "soon" : "" };
     }
-    if (mins > -60) return { label: `Leave ${fmtHM(C.leaveTime)}`, value: "Now", cls: "late" };
+    if (mins > -60) return { label: `${tg.word} ${fmtHM(tg.t)}`, value: "Now", cls: "late" };
     return null;
   }
 
-  function countdownHTML(c) {
-    const cd = countdownInfo(c);
+  function countdownHTML(mode, c) {
+    const cd = countdownInfo(mode, c);
     if (!cd) return "";
     return `<div class="countdown ${cd.cls}" id="countdown"><small>${esc(cd.label)}</small><b>${esc(cd.value)}</b></div>`;
   }
 
-  function renderToday(c) {
-    const day = C.days[c.dayKey];
-    const steps = buildSteps(c.dayKey);
-    const st = todayState(c);
+  const splitNowrap = (text) => String(text || "").split(" · ").filter(Boolean).map((t) => `<span class="nw">${esc(t)}</span>`).join(" · ");
+
+  function renderSteps(mode, c) {
+    const steps = buildSteps(mode, c.dayKey);
+    const st = stepState(mode, c, steps);
     if (st.cur > steps.length) st.cur = steps.length;
 
     const finished = steps.filter((s) => st.status[s.id]).length;
     const complete = st.cur >= steps.length;
     const pct = steps.length ? Math.round((finished / steps.length) * 100) : 0;
-    const ew = easyWeekInfo(c.now);
-
-    const sub = [day.label, day.workout].filter(Boolean).map((t) => `<span class="nw">${esc(t)}</span>`).join(" · ");
     const stepLabel = complete ? `All ${steps.length} finished` : `Step ${st.cur + 1} of ${steps.length}`;
+    const listOpen = ui.listOpen[mode];
 
-    let h = `<section class="screen today">
+    let title, sub, extra = "";
+    if (mode === "today") {
+      title = DAY_NAMES[c.dayKey];
+      sub = splitNowrap(C.days[c.dayKey].label);
+      const ew = easyWeekInfo(c.now);
+      if (ew && ew.isEasy) extra = `<div class="banner" role="note">${esc(C.easyWeek.banner)}</div>`;
+    } else {
+      title = "Tonight";
+      sub = `<span class="nw">${esc(nightFor(c.dayKey).label)}</span>`;
+      extra = `<ul class="reminders" aria-label="All-day reminders">${C.tonight.reminders.map((r) => `<li>${esc(r)}</li>`).join("")}</ul>`;
+    }
+
+    let h = `<section class="screen steps-screen" data-mode="${mode}">
       <header class="top">
         <div class="top-row">
-          <div><h1>${DAY_NAMES[c.dayKey]}</h1><p class="sub">${sub}</p></div>
-          ${countdownHTML(c)}
+          <div><h1>${esc(title)}</h1><p class="sub">${sub}</p></div>
+          ${countdownHTML(mode, c)}
         </div>
-        ${ew && ew.isEasy ? `<div class="banner" role="note">${esc(C.easyWeek.banner)}</div>` : ""}
+        ${extra}
         <div class="progress">
           <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="${steps.length}" aria-valuenow="${finished}"><i style="width:${pct}%"></i></div>
-          <button class="list-toggle" data-act="list" aria-expanded="${ui.listOpen}">${stepLabel}${ICON.chevron}</button>
+          <button class="list-toggle" data-act="list" aria-expanded="${listOpen}">${stepLabel}${ICON.chevron}</button>
         </div>
       </header>`;
 
-    if (ui.listOpen) {
+    if (listOpen) {
       h += `<div class="stage list-mode">${stepListHTML(steps, st)}</div>`;
     } else {
-      h += `<div class="stage">${complete ? completeHTML(c, steps, st) : cardHTML(steps[st.cur], st, c)}</div>
+      h += `<div class="stage">${complete ? completeHTML(mode, c, steps, st) : cardHTML(mode, steps[st.cur], st, c)}</div>
       <div class="actions">
         <button class="act side" data-act="undo" ${st.history.length ? "" : "disabled"} aria-label="Back: undo the last step">${ICON.back}<span>Back</span></button>
         <button class="act done" data-act="done" ${complete ? "disabled" : ""}>Done</button>
@@ -215,9 +263,10 @@
       const cls = status === "done" ? "is-done" : status === "skipped" ? "is-skipped" : "";
       const current = i === st.cur ? " is-current" : "";
       const mark = status === "done" ? ICON.check : status === "skipped" ? ICON.skipped : i === st.cur ? '<span class="dot"></span>' : "";
-      const time = s.time ? fmtHM(s.time.split("-")[0]) : "Extra";
+      const clock = isClock(s.time);
+      const time = clock ? fmtHM(s.time.split("-")[0]) : esc(s.time || "");
       return `<li><button class="row ${cls}${current}" data-act="jump" data-i="${i}">
-        <span class="row-time">${time}</span><span class="row-name">${esc(s.name)}</span><span class="row-mark">${mark}</span>
+        <span class="row-time${clock ? "" : " label"}">${time}</span><span class="row-name">${esc(s.name)}</span><span class="row-mark">${mark}</span>
       </button></li>`;
     }).join("")}</ol>`;
   }
@@ -230,63 +279,75 @@
     </button></li>`;
   }
 
-  function groupHTML(group, stepId, checks, stepName) {
+  function groupHTML(mode, group, stepId, checks, stepName) {
     const title = group.title && group.title !== stepName ? `<h3>${esc(group.title)}</h3>` : "";
     const items = group.items.map((it) => {
       const id = `${stepId}|${group.key}|${it.idx}`;
-      return checkItemHTML("today", id, it.text, !!checks[id]);
+      return checkItemHTML(mode, id, it.text, !!checks[id] && !it.disabled, it);
     }).join("");
     return `<section class="group">${title}<ul class="checks">${items}</ul></section>`;
   }
 
-  function cardHTML(step, st, c) {
+  function cardHTML(mode, step, st, c) {
     const status = st.status[step.id];
     const listen = step.listen ? C.listen[step.listen] : null;
     let h = `<article class="card">`;
-    h += step.time
+    h += isClock(step.time)
       ? `<div class="time">${fmtWindow(step.time)}</div>`
-      : `<div class="time extra">${DAY_NAMES[c.dayKey]} extra</div>`;
+      : `<div class="time extra">${esc(step.time || "")}</div>`;
     h += `<h2 class="name">${esc(step.name)}</h2>`;
     if (status) h += `<div class="badge ${status}">${status === "done" ? "Done" : "Skipped"}</div>`;
     if (listen) h += `<p class="listen">${ICON.headphones}<span><em>Listen to:</em> ${esc(listen)}</span></p>`;
     if (step.type === "work") h += `<div class="callout">${esc(C.workBlockIntro)}</div>`;
     if (step.details) h += `<p class="details">${esc(step.details)}</p>`;
-    if (step.type === "breakfast") h += breakfastHTML(c, st, step);
+    if (step.brief) {
+      h += `<div class="brief-wrap"><button class="brief-help" data-act="brief-help" aria-expanded="false">Brief didn't show up?</button>
+        <p class="brief-tip" hidden>${esc(C.briefHelp)}</p></div>`;
+    }
+    if (step.type === "breakfast") h += breakfastHTML(mode, c, st, step);
     if (step.type === "progress") h += progressFormHTML(ymd(c.now), "today");
-    h += groupsFor(step, c.dayKey).map((g) => groupHTML(g, step.id, st.checks, step.name)).join("");
+    h += groupsFor(step, c.dayKey).map((g) => groupHTML(mode, g, step.id, st.checks, step.name)).join("");
     return h + `</article>`;
   }
 
-  function breakfastHTML(c, st, step) {
+  function breakfastHTML(mode, c, st, step) {
     const B = C.breakfast;
     const meal = B.meals[C.days[c.dayKey].breakfast] || { name: "Your pick", detail: "" };
-    const always = { key: "always", title: "Always", items: B.always.map((text, idx) => ({ text, idx })) };
+    const always = { key: "always", title: "Always", items: B.always.map((text, idx) => ({ text, idx: String(idx) })) };
     return `<p class="rule">${esc(B.rule)}</p>
       <div class="meal">
         <div class="meal-label">Today's breakfast</div>
         <div class="meal-name">${esc(meal.name)}</div>
         ${meal.detail ? `<div class="meal-detail">${esc(meal.detail)}</div>` : ""}
       </div>
-      ${groupHTML(always, step.id, st.checks, "")}
+      ${groupHTML(mode, always, step.id, st.checks, "")}
       <dl class="facts">
         <div><dt>Swap option, any day</dt>${B.swaps.map((s) => `<dd>${esc(s)}</dd>`).join("")}</div>
         <div><dt>Note</dt><dd>${esc(B.note)}</dd></div>
       </dl>`;
   }
 
-  function completeHTML(c, steps, st) {
+  function completeHTML(mode, c, steps, st) {
     const done = steps.filter((s) => st.status[s.id] === "done").length;
     const skipped = steps.filter((s) => st.status[s.id] === "skipped").length;
-    const leave = isWeekday(c.dayKey) ? `<p class="details">Leave at ${fmtHM(C.leaveTime)}.</p>` : "";
+    const counts = `<p class="details">${done} done${skipped ? ` · ${skipped} skipped` : ""}</p>`;
+    if (mode === "tonight") {
+      return `<article class="card complete">
+        <div class="seal">${ICON.moon}</div>
+        <h2 class="name">Good night</h2>
+        ${counts}
+      </article>`;
+    }
+    const leave = C.days[c.dayKey].leave;
     return `<article class="card complete">
       <div class="seal">${ICON.check}</div>
       <h2 class="name">Routine done</h2>
-      <p class="details">${done} done${skipped ? ` · ${skipped} skipped` : ""}</p>
-      ${leave}
+      ${counts}
+      ${leave ? `<p class="details">Leave at ${fmtHM(leave)}.</p>` : ""}
     </article>`;
   }
 
-  /* ---------- today actions ---------- */
+  /* ---------- step actions ---------- */
 
   function nextPending(steps, st, from) {
     for (let i = from + 1; i < steps.length; i++) if (!st.status[steps[i].id]) return i;
@@ -294,30 +355,35 @@
     return steps.length;
   }
 
-  function finishStep(kind) {
-    const c = ctx();
-    const steps = buildSteps(c.dayKey);
-    const st = todayState(c);
+  function finishStep(mode, kind) {
+    const { steps, st } = load(mode);
     if (st.cur >= steps.length) return;
     const step = steps[st.cur];
     st.history.push({ i: st.cur, id: step.id, prev: st.status[step.id] || null });
     if (st.history.length > 100) st.history.shift();
     st.status[step.id] = kind;
     st.cur = nextPending(steps, st, st.cur);
-    store.set("today" + SLOT, st);
+    saveState(mode, st);
     slide("next");
   }
 
-  function undoStep() {
-    const c = ctx();
-    const st = todayState(c);
+  function undoStep(mode) {
+    const { st } = load(mode);
     const last = st.history.pop();
     if (!last) return;
     if (last.prev) st.status[last.id] = last.prev;
     else delete st.status[last.id];
     st.cur = last.i;
-    store.set("today" + SLOT, st);
+    saveState(mode, st);
     slide("back");
+  }
+
+  function jumpTo(mode, i) {
+    const { st } = load(mode);
+    st.cur = i;
+    saveState(mode, st);
+    ui.listOpen[mode] = false;
+    render();
   }
 
   function slide(dir) {
@@ -332,60 +398,6 @@
       if (fresh) fresh.classList.add(dir === "next" ? "in-right" : "in-left");
       ui.animating = false;
     }, 170);
-  }
-
-  /* =====================================================================
-     TONIGHT
-     ===================================================================== */
-
-  function renderTonight(c) {
-    const T = C.tonight;
-    const tom = nextDay(c.dayKey);
-    const tomDay = C.days[tom];
-    const st = tonightState(c);
-    const tomShave = isShaveDay(tom);
-
-    const rows = [];
-    (T.byNight[c.dayKey] || []).forEach((text, i) => rows.push({ id: "n" + i, text, hl: true }));
-    T.items.forEach((it, i) => {
-      const item = typeof it === "string" ? { text: it } : { ...it };
-      const row = { id: "i" + i, text: item.text, note: item.note || "" };
-      if (item.type === "tonal") {
-        if (tomDay.routine === "rest" || !tomDay.workout) {
-          row.note = "Tomorrow is a rest day, nothing to queue";
-          row.disabled = true;
-        } else {
-          row.note = `Tomorrow: ${[tomDay.workout, tomDay.workoutNote].filter(Boolean).join(" · ")}`;
-        }
-      }
-      if (item.type === "bha") {
-        if (tomShave) {
-          row.note = "Skip tonight: tomorrow is a shave day";
-          row.disabled = true;
-        } else {
-          row.note = `OK tonight · ${item.note || ""}`.replace(/ · $/, "");
-        }
-      }
-      rows.push(row);
-    });
-
-    const active = rows.filter((r) => !r.disabled);
-    const doneCount = active.filter((r) => st.checks[r.id]).length;
-    const tomSub = [tomDay.label, tomDay.workout].filter(Boolean).join(" · ");
-
-    return `<section class="screen">
-      <header class="top">
-        <h1>Tonight</h1>
-        <p class="sub">Start ${esc(T.start)} · In bed by ${esc(T.bed)}</p>
-      </header>
-      <div class="page">
-        <div class="tomorrow">Tomorrow: <b>${DAY_NAMES[tom]}</b> · ${esc(tomSub)}</div>
-        <div class="head-actions"><span class="count" id="tonight-count">${doneCount} of ${active.length} done</span></div>
-        <section class="group" style="margin-top:8px"><ul class="checks">
-          ${rows.map((r) => checkItemHTML("tonight", r.id, r.text, !!st.checks[r.id] && !r.disabled, r)).join("")}
-        </ul></section>
-      </div>
-    </section>`;
   }
 
   /* =====================================================================
@@ -553,7 +565,7 @@
           </div>
         </div>
 
-        <p class="fine">Everything is saved on this phone only. Today's steps reset each new day.
+        <p class="fine">Everything is saved on this phone only. Today and Tonight reset each new day.
         To change steps, times, meals, audio, or lists, edit <b>config.js</b>.</p>
       </div>
     </section>`;
@@ -563,7 +575,14 @@
      RENDER + EVENTS
      ===================================================================== */
 
-  const RENDER = { today: renderToday, tonight: renderTonight, groceries: renderGroceries, progress: renderProgress, settings: renderSettings };
+  const RENDER = {
+    today: (c) => renderSteps("today", c),
+    tonight: (c) => renderSteps("tonight", c),
+    groceries: renderGroceries,
+    progress: renderProgress,
+    settings: renderSettings,
+  };
+  const isStepTab = () => ui.tab === "today" || ui.tab === "tonight";
 
   function render(opts = {}) {
     const c = ctx();
@@ -580,60 +599,44 @@
 
   function toggleCheck(btn) {
     const { scope, id } = btn.dataset;
-    const c = ctx();
     let on;
-    if (scope === "today") {
-      const st = todayState(c);
+    if (scope === "today" || scope === "tonight") {
+      const { st } = load(scope);
       on = !st.checks[id];
       if (on) st.checks[id] = true; else delete st.checks[id];
-      store.set("today" + SLOT, st);
-    } else if (scope === "tonight") {
-      const st = tonightState(c);
-      on = !st.checks[id];
-      if (on) st.checks[id] = true; else delete st.checks[id];
-      store.set("tonight" + SLOT, st);
+      saveState(scope, st);
     } else if (scope === "groceries") {
       const checks = store.get("groceries", {});
       on = !checks[id];
       if (on) checks[id] = true; else delete checks[id];
       store.set("groceries", checks);
+      const n = Object.keys(checks).filter((k) => C.groceries.includes(k)).length;
+      const el = document.getElementById("grocery-count");
+      if (el) el.textContent = `${n} of ${C.groceries.length} checked`;
+      const all = view.querySelector('[data-act="uncheck-all"]');
+      if (all) all.disabled = n === 0;
     }
     btn.classList.toggle("on", on);
     btn.setAttribute("aria-pressed", String(on));
-
-    // Update counters without re-rendering (keeps scroll position).
-    if (scope === "tonight") {
-      const all = view.querySelectorAll('.check[data-scope="tonight"]:not(:disabled)');
-      const done = view.querySelectorAll('.check[data-scope="tonight"].on:not(:disabled)');
-      const el = document.getElementById("tonight-count");
-      if (el) el.textContent = `${done.length} of ${all.length} done`;
-    }
-    if (scope === "groceries") {
-      const n = view.querySelectorAll('.check[data-scope="groceries"].on').length;
-      const el = document.getElementById("grocery-count");
-      if (el) el.textContent = `${n} of ${C.groceries.length} checked`;
-      const btnAll = view.querySelector('[data-act="uncheck-all"]');
-      if (btnAll) btnAll.disabled = n === 0;
-    }
   }
 
   view.addEventListener("click", (e) => {
     const b = e.target.closest("[data-act]");
     if (!b || b.disabled || ui.animating) return;
+    const mode = ui.tab;
     switch (b.dataset.act) {
-      case "done": finishStep("done"); break;
-      case "skip": finishStep("skipped"); break;
-      case "undo": undoStep(); break;
-      case "list": ui.listOpen = !ui.listOpen; render(); break;
-      case "jump": {
-        const st = todayState(ctx());
-        st.cur = Number(b.dataset.i);
-        store.set("today" + SLOT, st);
-        ui.listOpen = false;
-        render();
+      case "done": finishStep(mode, "done"); break;
+      case "skip": finishStep(mode, "skipped"); break;
+      case "undo": undoStep(mode); break;
+      case "list": ui.listOpen[mode] = !ui.listOpen[mode]; render(); break;
+      case "jump": jumpTo(mode, Number(b.dataset.i)); break;
+      case "check": toggleCheck(b); break;
+      case "brief-help": {
+        const tip = b.parentElement.querySelector(".brief-tip");
+        tip.hidden = !tip.hidden;
+        b.setAttribute("aria-expanded", String(!tip.hidden));
         break;
       }
-      case "check": toggleCheck(b); break;
       case "uncheck-all": store.set("groceries", {}); render(); break;
       case "shave": saveSetting("shave", b.dataset.v); render({ keepScroll: true }); break;
       case "clear-ew": saveSetting("easyWeekStart", ""); render({ keepScroll: true }); break;
@@ -669,7 +672,7 @@
     const t = e.target.closest(".tab");
     if (!t || ui.animating) return;
     ui.tab = t.dataset.tab;
-    ui.listOpen = false;
+    ui.listOpen.today = ui.listOpen.tonight = false;
     render();
   });
 
@@ -677,9 +680,9 @@
   function tick() {
     const c = ctx();
     if (c.dateKey !== ui.lastDateKey) { render(); return; }
-    if (ui.tab !== "today") return;
+    if (!isStepTab()) return;
     const el = document.getElementById("countdown");
-    const cd = countdownInfo(c);
+    const cd = countdownInfo(ui.tab, c);
     if (!cd) { if (el) el.remove(); return; }
     if (el) {
       el.className = `countdown ${cd.cls}`;

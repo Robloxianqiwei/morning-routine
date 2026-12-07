@@ -103,6 +103,22 @@ h1 { font-size: 30px; line-height: 1.1; font-weight: 750; letter-spacing: -0.025
   line-height: 1.35;
 }
 
+/* ---------- Tonight reminders ---------- */
+
+/* One swipeable row so the header stays short. */
+.reminders {
+  list-style: none; margin: 10px -20px 0; padding: 0 20px;
+  display: flex; gap: 6px;
+  overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+}
+.reminders::-webkit-scrollbar { display: none; }
+.reminders li {
+  flex: none; white-space: nowrap;
+  font-size: 12.5px; line-height: 1.2; color: var(--muted);
+  padding: 5px 10px; border-radius: 999px;
+  background: var(--surface); border: 1px solid var(--line);
+}
+
 /* ---------- progress row ---------- */
 
 .progress { margin-top: 10px; display: flex; align-items: center; gap: 12px; }
@@ -171,6 +187,22 @@ h1 { font-size: 30px; line-height: 1.1; font-weight: 750; letter-spacing: -0.025
   font-size: 18px;
   font-weight: 620;
   line-height: 1.35;
+}
+
+/* ---------- brief tip ---------- */
+
+.brief-wrap { margin-top: 6px; }
+.brief-help {
+  min-height: 36px; padding: 6px 10px;
+  font-size: 13px; color: var(--faint);
+  text-decoration: underline; text-underline-offset: 3px;
+}
+.brief-help[aria-expanded="true"] { color: var(--muted); }
+.brief-tip {
+  margin: 2px auto 0; max-width: 32ch;
+  padding: 10px 12px; border-radius: 12px;
+  background: var(--accent-soft); border: 1px solid var(--accent-line);
+  color: var(--accent-text); font-size: 14px; line-height: 1.35;
 }
 
 /* ---------- checklists ---------- */
@@ -291,7 +323,7 @@ input[type="date"].field::-webkit-date-and-time-value { text-align: left; }
 .steplist { list-style: none; margin: 0; padding: 0; }
 .row {
   width: 100%;
-  display: grid; grid-template-columns: 50px 1fr 26px; align-items: center; gap: 10px;
+  display: grid; grid-template-columns: 58px 1fr 26px; align-items: center; gap: 10px;
   padding: 12px 12px;
   min-height: 56px;
   border-radius: 14px;
@@ -301,6 +333,7 @@ input[type="date"].field::-webkit-date-and-time-value { text-align: left; }
 }
 .row:active { background: var(--surface-2); }
 .row-time { color: var(--faint); font-size: 14px; font-variant-numeric: tabular-nums; }
+.row-time.label { font-size: 12px; line-height: 1.15; }
 .row.is-current { background: var(--surface); }
 .row.is-current .row-time, .row.is-current .row-mark { color: var(--accent); }
 .row.is-done .row-name, .row.is-skipped .row-name { color: var(--muted); }

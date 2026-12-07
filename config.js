@@ -5,120 +5,212 @@
    You never need to touch app.js.
 
    Quick guide
-   - Times are "H:MM" (24h is fine too). Morning times need no AM/PM.
+   - Times are "H:MM". Use 24h for afternoon/evening ("16:10", "21:00");
+     the app shows them as 4:10, 9:00. A range is "5:00-5:15", a single
+     moment is "16:10". Any other text ("Afternoon") is shown as a label.
    - A step looks like:
        { time: "5:00-5:15", name: "Wake up", details: "...",
          checklists: ["warmup"], listen: "quiet" }
      · checklists: names from CHECKLISTS below, or an inline group:
-         { title: "Before you leave", items: ["Grab bag", "Leave"] }
-     · listen: a key from LISTEN below (or leave it out for no line).
+         { title: "Practice", items: ["Pack practice bag"] }
+     · listen: a key from LISTEN below (leave it out for no line).
      · type: "breakfast" | "work" | "progress" adds that special block.
-     · weekend: { ...fields } replaces those fields on non-weekdays.
-   - In names/details, {workout} and {workoutNote} are filled in from
-     that day's settings in DAYS.
+     · brief: true adds the "Brief didn't show up?" tip.
+     · skipOn: ["sat"] hides the step on those days.
+   - In names/details, {tonal} and {tonalNote} come from that day.
    - A checklist item can be a plain string, or
-       { text: "...", shaveOnly: true }  → only shown on shave days.
+       { text: "...", shaveOnly: true }  → only on shave days
+       { text: "...", tonalOnly: true }  → only on days with Tonal
    ===================================================================== */
 
 window.ROUTINE = {
-  wakeTime: "5:00",
-  leaveTime: "8:30",                          // weekday countdown target
-  weekdays: ["mon", "tue", "wed", "thu", "fri"], // countdown + morning brief
   weightUnit: "lb",
 
   // Shown at the top of every work block.
   workBlockIntro: "Write your top 1–3 tasks, start the first. No email.",
 
-  /* ---------- WHICH ROUTINE EACH DAY GETS ---------- */
+  // Shown when you tap "Brief didn't show up?" (morning or nightly brief).
+  briefHelp: "Check your computer is on, awake, and the Claude desktop app is open.",
+
+  /* ---------- TODAY: EACH DAY'S MORNING ----------
+     label     = subtitle under the day name
+     tonal     = that day's Tonal workout (also used by Tonight's
+                 "Queue tomorrow's Tonal workout"); leave out = no Tonal
+     leave     = countdown target on the Today tab (leave out = none)
+     sameAs    = reuse another day's steps                              */
   days: {
-    mon: { label: "60-min day",  routine: "sixty",  workout: "Chest + Core",            breakfast: "scramble" },
-    tue: { label: "Run day",     routine: "run",    workout: "Back",                    breakfast: "yogurt" },
-    wed: { label: "90-min day",  routine: "ninety", workout: "Shoulders + Arms + Core", workoutNote: "Ultimate workouts", breakfast: "burrito" },
-    thu: { label: "Rest day",    routine: "rest",                                       breakfast: "cottage" },
-    fri: { label: "60-min day",  routine: "sixty",  workout: "Chest + Back",            workoutNote: "60 min total: pick shorter workouts or fewer sets of each", breakfast: "scramble" },
-    sat: { label: "90-min day",  routine: "ninety", workout: "Shoulders + Arms + Core", workoutNote: "Ultimate workouts", breakfast: "burrito" },
-    sun: { label: "Run day",     routine: "run",    workout: "Back",                    breakfast: "pancakes",
-           extras: ["sundayGrooming", "progressCheck", "mealPrep"] },  // added after the main routine
+    mon: {
+      label: "Run + Chest + Core", tonal: "Chest + Core", breakfast: "scramble", leave: "8:30",
+      steps: [
+        { time: "5:00-5:15", name: "Wake up + warm-up", checklists: ["wake", "warmup"], listen: "quiet" },
+        { time: "5:15-5:45", name: "2-mile run", listen: "training" },
+        { time: "5:45-6:45", name: "Tonal: {tonal}", details: "{tonalNote}", listen: "training" },
+        { time: "6:45-7:00", name: "Mobility / posture", checklists: ["mobility"], listen: "mobility" },
+        { time: "7:00-7:30", name: "Shower + grooming", checklists: ["grooming"], listen: "gettingReady" },
+        { time: "7:30-7:45", name: "Dress, hair, cologne", checklists: ["dress"], listen: "gettingReady" },
+        { time: "7:45-8:00", name: "Shake + breakfast + morning brief", type: "breakfast", listen: "brief", brief: true },
+        { time: "8:00-8:30", name: "Work block, then leave", type: "work", listen: "drive" },
+      ],
+    },
+
+    tue: {
+      label: "Back", tonal: "Back", breakfast: "yogurt", leave: "8:30",
+      steps: [
+        { time: "5:00-5:15", name: "Wake up + warm-up", checklists: ["wake", "warmup"], listen: "quiet" },
+        { time: "5:15-6:15", name: "Tonal: {tonal}", details: "{tonalNote}", listen: "training" },
+        { time: "6:15-6:30", name: "Mobility / posture", checklists: ["mobility"], listen: "mobility" },
+        { time: "6:30-7:00", name: "Shower + grooming", checklists: ["grooming"], listen: "gettingReady" },
+        { time: "7:00-7:15", name: "Dress, hair, cologne", checklists: ["dress"], listen: "gettingReady" },
+        { time: "7:15-7:30", name: "Shake + breakfast + morning brief", type: "breakfast", listen: "brief", brief: true },
+        { time: "7:30-8:30", name: "Work block, then leave", type: "work", listen: "drive" },
+      ],
+    },
+
+    wed: {
+      label: "Shoulders + Arms · late start", tonal: "Shoulders + Arms", breakfast: "burrito", leave: "8:30",
+      steps: [
+        { time: "5:45-6:00", name: "Wake up + warm-up", checklists: ["wake", "warmup"], listen: "quiet" },
+        { time: "6:00-7:00", name: "Tonal: {tonal}", details: "{tonalNote}", listen: "training" },
+        { time: "7:00-7:15", name: "Mobility / posture", checklists: ["mobility"], listen: "mobility" },
+        { time: "7:15-7:45", name: "Shower + grooming", checklists: ["grooming"], listen: "gettingReady" },
+        { time: "7:45-8:00", name: "Dress, hair, cologne", checklists: ["dress"], listen: "gettingReady" },
+        { time: "8:00-8:15", name: "Shake + breakfast + morning brief", type: "breakfast", listen: "brief", brief: true },
+        { time: "8:15-8:30", name: "Work block, then leave", type: "work", listen: "drive" },
+      ],
+    },
+
+    thu: {
+      label: "Rest day · Easy run", breakfast: "cottage", leave: "8:30",
+      steps: [
+        { time: "5:45-6:00", name: "Wake up + warm-up", checklists: ["wake", "warmup"], listen: "quiet" },
+        { time: "6:00-6:30", name: "Easy 2-mile run", listen: "training" },
+        { time: "6:30-6:45", name: "Mobility / posture", checklists: ["mobility"], listen: "mobility" },
+        { time: "6:45-7:15", name: "Shower, grooming, dress", checklists: ["grooming", "dress"], listen: "gettingReady" },
+        { time: "7:15-7:30", name: "Shake + breakfast + morning brief", type: "breakfast", listen: "brief", brief: true },
+        { time: "7:30-8:30", name: "Work block, then leave", type: "work", listen: "drive" },
+      ],
+    },
+
+    fri: {
+      label: "Chest + Back (60 min total)", tonal: "Chest + Back",
+      tonalNote: "60 min total: pick shorter workouts or fewer sets of each",
+      breakfast: "scramble", leave: "8:30",
+      sameAs: "tue",   // same times as Tuesday
+    },
+
+    sat: {
+      label: "Practice morning · no Tonal", breakfast: "burrito",
+      steps: [
+        { time: "5:30-5:45", name: "Wake up, water", checklists: ["wake"], listen: "quiet" },
+        { time: "5:45-6:05", name: "Shake + light breakfast + morning brief", type: "breakfast", listen: "brief", brief: true },
+        { time: "6:05-6:10", name: "Grab practice bag + water, leave", listen: "drive" },
+        { time: "6:30-9:45", name: "Practice" },
+        { time: "10:05-10:35", name: "Home: shower, wash face, skincare", checklists: ["grooming"], listen: "gettingReady" },
+        { time: "Afternoon", name: "Long work block (~3 hr) + free time", type: "work" },
+      ],
+    },
+
+    sun: {
+      label: "Shoulders + Arms + Core (90)", tonal: "Shoulders + Arms + Core", tonalNote: "Ultimate workouts",
+      breakfast: "pancakes",
+      steps: [
+        { time: "6:00-6:15", name: "Wake up + warm-up", checklists: ["wake", "warmup"], listen: "quiet" },
+        { time: "6:15-7:45", name: "Tonal: {tonal}", details: "{tonalNote}", listen: "training" },
+        { time: "7:45-8:00", name: "Mobility / posture", checklists: ["mobility"], listen: "mobility" },
+        { time: "8:00-8:30", name: "Shower + grooming", checklists: ["grooming"], listen: "gettingReady" },
+        { time: "8:30-9:00", name: "Protein pancakes + morning brief", type: "breakfast", listen: "brief", brief: true },
+
+        // Sunday extras
+        { time: "Sunday extra", name: "Sunday grooming", checklists: [{ items: [
+          "Eyebrows: pluck between, trim long strays, don't reshape",
+          "Nose/ear hair",
+          "Neckline/sideburns",
+          "Nails",
+          "Beard lines",
+          "Fresh pillowcase",
+          "Check razor blade (change every 5–7 shaves)",
+        ] }] },
+        { time: "Sunday extra", name: "Progress check", type: "progress",   // weight / Strength Score / sleep form → Progress tab
+          details: "Bodyweight after the bathroom, before food or water.",
+          checklists: [{ items: ["Front + side photo (same light, same spot)"] }] },
+        { time: "Sunday extra", name: "Meal prep", checklists: [{ items: [
+          "8–10 breakfast burritos (freeze) OR a tray of egg muffins",
+          "Wash/portion berries",
+        ] }] },
+
+        { time: "13:00-16:00", name: "Work block", type: "work" },
+        { time: "16:10", name: "Leave for practice", listen: "drive" },
+        { time: "16:30-19:15", name: "Practice" },
+      ],
+    },
   },
 
-  /* ---------- ROUTINES (step lists) ---------- */
-  routines: {
-    ninety: [
-      { time: "5:00-5:15", name: "Wake up + warm-up", checklists: ["wake", "warmup"], listen: "quiet" },
-      { time: "5:15-6:45", name: "Tonal: {workout}", details: "{workoutNote}", listen: "training" },
-      { time: "6:45-7:00", name: "Mobility / posture", checklists: ["mobility"], listen: "mobility" },
-      { time: "7:00-7:30", name: "Shower + grooming", checklists: ["grooming"], listen: "gettingReady" },
-      { time: "7:30-7:45", name: "Dress, hair, cologne", checklists: ["dress"], listen: "gettingReady" },
-      { time: "7:45-8:00", name: "Seeq shake + breakfast + morning brief", type: "breakfast", listen: "brief",
-        weekend: { name: "Seeq shake + breakfast", listen: "weekendBreakfast" } },
-      { time: "8:00-8:30", name: "Work block, then leave", type: "work", listen: "drive",
-        checklists: [{ title: "Then", items: ["Refill water bottle", "Grab bag", "Leave"] }],
-        weekend: { name: "Work block", checklists: [], listen: null } },
-    ],
+  /* ---------- TONIGHT: EACH NIGHT TYPE ---------- */
+  tonight: {
+    // All-day reminders shown at the top of Tonight.
+    reminders: ["Last caffeine by 2 PM", "Taper water after 7:30 PM", "Room cool and dark (65–68°F)"],
 
-    sixty: [
-      { time: "5:00-5:15", name: "Wake up + warm-up", checklists: ["wake", "warmup"], listen: "quiet" },
-      { time: "5:15-6:15", name: "Tonal: {workout}", details: "{workoutNote}", listen: "training" },
-      { time: "6:15-6:30", name: "Mobility / posture", checklists: ["mobility"], listen: "mobility" },
-      { time: "6:30-7:00", name: "Shower + grooming", checklists: ["grooming"], listen: "gettingReady" },
-      { time: "7:00-7:15", name: "Dress, hair, cologne", checklists: ["dress"], listen: "gettingReady" },
-      { time: "7:15-7:30", name: "Shake + breakfast + morning brief", type: "breakfast", listen: "brief",
-        weekend: { name: "Shake + breakfast", listen: "weekendBreakfast" } },
-      { time: "7:30-8:30", name: "Work block, then leave", type: "work", listen: "drive",
-        weekend: { name: "Work block", listen: null } },
-    ],
+    // Which night plan each day gets.
+    byDay: { mon: "regular", tue: "practice", wed: "practice", thu: "regular", fri: "regular", sat: "regular", sun: "sunday" },
 
-    run: [
-      { time: "5:00-5:15", name: "Wake up + warm-up", checklists: ["wake", "warmup"], listen: "quiet" },
-      { time: "5:15-5:45", name: "Tonal: {workout} (~30 min)", details: "{workoutNote}", listen: "training" },
-      { time: "5:45-6:15", name: "2-mile run", listen: "training" },
-      { time: "6:15-6:30", name: "Mobility / posture", checklists: ["mobility"], listen: "mobility" },
-      { time: "6:30-7:15", name: "Shower, grooming, dress", checklists: ["grooming", "dress"], listen: "gettingReady" },
-      { time: "7:15-7:30", name: "Shake + breakfast + morning brief", type: "breakfast", listen: "brief",
-        weekend: { name: "Shake + breakfast", listen: "weekendBreakfast" } },
-      { time: "7:30-8:30", name: "Work block, then leave", type: "work", listen: "drive",
-        weekend: { name: "Work block", listen: null } },
-    ],
-
-    rest: [
-      { time: "5:00-5:15", name: "Wake up", checklists: [{ title: "Wake up", items: ["Water", "Daylight", "No phone"] }], listen: "quiet" },
-      { time: "5:15-5:30", name: "Mobility / posture", checklists: ["mobility"], listen: "mobility" },
-      { time: "5:30-6:00", name: "2-mile run", listen: "training" },
-      { time: "6:00-6:30", name: "Shower, grooming, dress", checklists: ["grooming", "dress"], listen: "gettingReady" },
-      { time: "6:30-6:45", name: "Shake + breakfast + morning brief", type: "breakfast", listen: "brief",
-        weekend: { name: "Shake + breakfast", listen: "weekendBreakfast" } },
-      { time: "6:45-8:30", name: "Work block, then leave", type: "work", listen: "drive",
-        details: "5-min break around 7:45.",
-        weekend: { name: "Work block", listen: null } },
-    ],
-  },
-
-  /* ---------- SUNDAY EXTRAS (steps with no time window) ---------- */
-  extras: {
-    sundayGrooming: {
-      name: "Sunday grooming",
-      checklists: [{ items: [
-        "Eyebrows: pluck between, trim long strays, don't reshape",
-        "Nose/ear hair",
-        "Neckline/sideburns",
-        "Nails",
-        "Beard lines",
-        "Fresh pillowcase",
-        "Check razor blade (change every 5–7 shaves)",
-      ] }],
+    // Added to the top of the night-before checklist on these nights.
+    extrasByNight: {
+      tue: ["Alarm 5:45"],
+      wed: ["Alarm 5:45"],
+      fri: ["Pack practice bag", "Alarm 5:30 (Sat practice 6:30 AM, leave 6:10)"],
+      sat: ["Lay out everything, tomorrow is the 90-min day", "Alarm 6:00"],
+      sun: ["Alarm 5:00"],
     },
-    progressCheck: {
-      name: "Progress check",
-      type: "progress",   // shows the weight / Strength Score / sleep form; saves to the Progress tab
-      details: "Bodyweight after the bathroom, before food or water.",
-      checklists: [{ items: ["Front + side photo (same light, same spot)"] }],
-    },
-    mealPrep: {
-      name: "Meal prep",
-      checklists: [{ items: [
-        "8–10 breakfast burritos (freeze) OR a tray of egg muffins",
-        "Wash/portion berries",
-      ] }],
+
+    nights: {
+      regular: {
+        label: "Regular night", lightsOut: "21:00",
+        steps: [
+          { time: "17:00-17:15", name: "Home, change, water, snack", skipOn: ["sat"] },
+          { time: "17:15-18:00", name: "Work block 1", type: "work", listen: "focus" },
+          { time: "18:00-18:30", name: "Dinner" },
+          { time: "18:30-19:45", name: "Work block 2", type: "work", listen: "focus" },
+          { time: "19:45-20:15", name: "Free time", details: "Gaming, videos", listen: "free" },
+          { time: "20:15-20:25", name: "Shut-down", checklists: ["shutdown"], listen: "nightly", brief: true },
+          { time: "20:25-20:35", name: "Night-before checklist + house reset",
+            checklists: ["nightBefore", { title: "House", items: ["House reset"] }] },
+          { time: "20:35-20:45", name: "Skincare + teeth", checklists: ["skincare"] },
+          { time: "20:45-21:00", name: "Read", details: "Book, phone away", listen: "phoneAway" },
+          { time: "21:00", name: "Lights out", listen: "phoneAway" },
+        ],
+      },
+
+      practice: {
+        label: "Practice night", lightsOut: "22:15",
+        steps: [
+          { time: "17:00-17:30", name: "Dinner right away" },
+          { time: "17:30-18:15", name: "Work block", type: "work", listen: "focus" },
+          { time: "18:15-18:25", name: "Night-before checklist NOW + pack practice bag",
+            checklists: ["nightBefore", { title: "Practice", items: ["Pack practice bag"] }] },
+          { time: "18:25", name: "Leave for practice", listen: "drive" },
+          { time: "18:45-21:15", name: "Practice" },
+          { time: "21:35-22:05", name: "Home: shake, shower, skincare, teeth",
+            checklists: [{ title: "Home", items: ["Seeq shake or protein snack", "Shower (always wash face)"] }, "skincare"] },
+          { time: "22:05-22:15", name: "2-min journal + tomorrow's top 3",
+            details: "Nightly Brief is waiting if you want it, but lights out comes first.", brief: true,
+            checklists: [{ items: ["2-min journal: what went well, what to fix tomorrow", "Tomorrow's top 3"] }] },
+          { time: "22:15", name: "Lights out", listen: "phoneAway" },
+        ],
+      },
+
+      sunday: {
+        label: "Sunday night", lightsOut: "21:15",
+        steps: [
+          { time: "19:35", name: "Home from practice" },
+          { time: "19:35-20:05", name: "Dinner" },
+          { time: "20:05-20:35", name: "Shower, skincare, teeth",
+            checklists: [{ items: ["Shower (wash face)"] }, "skincare"] },
+          { time: "20:35-20:50", name: "Shut-down + night-before checklist",
+            checklists: ["shutdown", "nightBefore"], listen: "nightly", brief: true },
+          { time: "20:50-21:15", name: "Read", details: "Phone away", listen: "phoneAway" },
+          { time: "21:15", name: "Lights out", listen: "phoneAway" },
+        ],
+      },
     },
   },
 
@@ -136,7 +228,7 @@ window.ROUTINE = {
       "Cat-cow ×8",
       "Open books ×6/side",
       "Scap push-ups ×10",
-      "First Tonal set light",
+      { text: "First Tonal set light", tonalOnly: true },
     ] },
     mobility: { title: "Mobility / posture", items: [
       "Chin tucks 10 × 5s hold",
@@ -162,6 +254,29 @@ window.ROUTINE = {
       "Hair",
       "Cologne: 2–3 sprays neck/chest/wrists before the shirt, don't rub",
     ] },
+
+    // Tonight
+    shutdown: { title: "Shut-down", items: [
+      "Nightly Brief",
+      "Write tomorrow's top 3",
+      "2-min journal: what went well, what to fix tomorrow",
+    ] },
+    nightBefore: { title: "Night-before checklist", nightExtras: true, items: [
+      "Outfit",
+      "Fill water bottle",
+      "Set out shaker + Seeq + creatine",
+      { text: "Queue tomorrow's Tonal workout", type: "tonal" },  // shows tomorrow's workout
+      "Phone charging outside bedroom",
+      "Alarm set",
+    ] },
+    skincare: { title: "Skincare + teeth", items: [
+      "Cleanser",
+      "Moisturizer",
+      { text: "BHA exfoliant", type: "bha", note: "1–2 nights/week, only before a non-shave day" },
+      "Lip balm (optional)",
+      "Brush 2 min",
+      "Floss",
+    ] },
   },
 
   /* ---------- "LISTEN TO" LINES ---------- */
@@ -171,8 +286,11 @@ window.ROUTINE = {
     mobility: "Calm music or silence",
     gettingReady: "Podcast or audiobook (game dev, business)",
     brief: "Morning brief",
-    weekendBreakfast: "A podcast or music",
     drive: "Second podcast or team call on the drive",
+    focus: "Focus music or nothing",
+    free: "Whatever you want",
+    nightly: "Nightly Brief",
+    phoneAway: "Nothing, phone away",
   },
 
   /* ---------- BREAKFAST (shown inside the breakfast step) ---------- */
@@ -210,26 +328,6 @@ window.ROUTINE = {
   easyWeek: {
     everyNthWeek: 7,
     banner: "Easy week: half the sets or ~30% less weight, easy-pace runs, full mobility.",
-  },
-
-  /* ---------- TONIGHT TAB ---------- */
-  tonight: {
-    start: "8:30 PM",
-    bed: "9:00 PM",
-    items: [
-      "Pick tomorrow's outfit",
-      "Fill water bottle + set out shaker, Seeq, creatine",
-      { text: "Queue tomorrow's Tonal workout", type: "tonal" },       // shows tomorrow's workout
-      "Night skincare: cleanser, moisturizer",
-      { text: "BHA exfoliant", type: "bha", note: "1–2 nights/week, only before a non-shave day" },
-      "Brush + floss",
-      "Phone charging outside bedroom, alarm set",
-    ],
-    // Extra items on specific nights (key = tonight's day).
-    byNight: {
-      tue: ["Lay out everything, tomorrow is a 90-min day."],
-      fri: ["Lay out everything, tomorrow is a 90-min day."],
-    },
   },
 
   /* ---------- GROCERIES TAB ---------- */
