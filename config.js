@@ -70,8 +70,8 @@ window.ROUTINE = {
 
     run: [
       { time: "5:00-5:15", name: "Wake up + warm-up", checklists: ["wake", "warmup"], listen: "quiet" },
-      { time: "5:15-5:45", name: "2-mile run", listen: "training" },
-      { time: "5:45-6:15", name: "Tonal: {workout} (~30 min)", details: "{workoutNote}", listen: "training" },
+      { time: "5:15-5:45", name: "Tonal: {workout} (~30 min)", details: "{workoutNote}", listen: "training" },
+      { time: "5:45-6:15", name: "2-mile run", listen: "training" },
       { time: "6:15-6:30", name: "Mobility / posture", checklists: ["mobility"], listen: "mobility" },
       { time: "6:30-7:15", name: "Shower, grooming, dress", checklists: ["grooming", "dress"], listen: "gettingReady" },
       { time: "7:15-7:30", name: "Shake + breakfast + morning brief", type: "breakfast", listen: "brief",
@@ -83,7 +83,7 @@ window.ROUTINE = {
     rest: [
       { time: "5:00-5:15", name: "Wake up", checklists: [{ title: "Wake up", items: ["Water", "Daylight", "No phone"] }], listen: "quiet" },
       { time: "5:15-5:30", name: "Mobility / posture", checklists: ["mobility"], listen: "mobility" },
-      { time: "5:30-6:00", name: "Run outside", listen: "training" },
+      { time: "5:30-6:00", name: "2-mile run", listen: "training" },
       { time: "6:00-6:30", name: "Shower, grooming, dress", checklists: ["grooming", "dress"], listen: "gettingReady" },
       { time: "6:30-6:45", name: "Shake + breakfast + morning brief", type: "breakfast", listen: "brief",
         weekend: { name: "Shake + breakfast", listen: "weekendBreakfast" } },
