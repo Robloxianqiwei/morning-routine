@@ -43,8 +43,8 @@ window.ROUTINE = {
       label: "Run + Chest + Core", tonal: "Chest + Core", breakfast: "scramble", leave: "8:30",
       steps: [
         { time: "5:00-5:15", name: "Wake up + warm-up", checklists: ["wake", "warmup"], listen: "quiet" },
-        { time: "5:15-5:45", name: "2-mile run", listen: "training" },
-        { time: "5:45-6:45", name: "Tonal: {tonal}", details: "{tonalNote}", listen: "training" },
+        { time: "5:15-6:15", name: "Tonal: {tonal}", details: "{tonalNote}", listen: "training" },
+        { time: "6:15-6:45", name: "2-mile run", listen: "training" },   // runs always come after Tonal
         { time: "6:45-7:00", name: "Mobility / posture", checklists: ["mobility"], listen: "mobility" },
         { time: "7:00-7:30", name: "Shower + grooming", checklists: ["grooming"], listen: "gettingReady" },
         { time: "7:30-7:45", name: "Dress, hair, cologne", checklists: ["dress"], listen: "gettingReady" },
