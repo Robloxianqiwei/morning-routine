@@ -46,7 +46,7 @@ window.ROUTINE = {
         { time: "5:15-6:15", name: "Tonal: {tonal}", details: "{tonalNote}", listen: "training" },
         { time: "6:15-6:45", name: "2-mile run", listen: "training" },   // runs always come after Tonal
         { time: "6:45-7:00", name: "Mobility / posture", checklists: ["mobility"], listen: "mobility" },
-        { time: "7:00-7:30", name: "Shower + grooming", checklists: ["grooming"], listen: "gettingReady" },
+        { time: "7:00-7:30", name: "Shower + grooming", shower: true, checklists: ["grooming"], listen: "gettingReady" },
         { time: "7:30-7:45", name: "Dress, hair, cologne", checklists: ["dress"], listen: "gettingReady" },
         { time: "7:45-8:00", name: "Shake + breakfast + morning brief", type: "breakfast", listen: "brief", brief: true },
         { time: "8:00-8:30", name: "Work block, then leave", type: "work", listen: "drive" },
@@ -59,7 +59,7 @@ window.ROUTINE = {
         { time: "5:00-5:15", name: "Wake up + warm-up", checklists: ["wake", "warmup"], listen: "quiet" },
         { time: "5:15-6:15", name: "Tonal: {tonal}", details: "{tonalNote}", listen: "training" },
         { time: "6:15-6:30", name: "Mobility / posture", checklists: ["mobility"], listen: "mobility" },
-        { time: "6:30-7:00", name: "Shower + grooming", checklists: ["grooming"], listen: "gettingReady" },
+        { time: "6:30-7:00", name: "Shower + grooming", shower: true, checklists: ["grooming"], listen: "gettingReady" },
         { time: "7:00-7:15", name: "Dress, hair, cologne", checklists: ["dress"], listen: "gettingReady" },
         { time: "7:15-7:30", name: "Shake + breakfast + morning brief", type: "breakfast", listen: "brief", brief: true },
         { time: "7:30-8:30", name: "Work block, then leave", type: "work", listen: "drive" },
@@ -72,7 +72,7 @@ window.ROUTINE = {
         { time: "5:45-6:00", name: "Wake up + warm-up", checklists: ["wake", "warmup"], listen: "quiet" },
         { time: "6:00-7:00", name: "Tonal: {tonal}", details: "{tonalNote}", listen: "training" },
         { time: "7:00-7:15", name: "Mobility / posture", checklists: ["mobility"], listen: "mobility" },
-        { time: "7:15-7:45", name: "Shower + grooming", checklists: ["grooming"], listen: "gettingReady" },
+        { time: "7:15-7:45", name: "Shower + grooming", shower: true, checklists: ["grooming"], listen: "gettingReady" },
         { time: "7:45-8:00", name: "Dress, hair, cologne", checklists: ["dress"], listen: "gettingReady" },
         { time: "8:00-8:15", name: "Shake + breakfast + morning brief", type: "breakfast", listen: "brief", brief: true },
         { time: "8:15-8:30", name: "Work block, then leave", type: "work", listen: "drive" },
@@ -85,7 +85,7 @@ window.ROUTINE = {
         { time: "5:45-6:00", name: "Wake up + warm-up", checklists: ["wake", "warmup"], listen: "quiet" },
         { time: "6:00-6:30", name: "Easy 2-mile run", listen: "training" },
         { time: "6:30-6:45", name: "Mobility / posture", checklists: ["mobility"], listen: "mobility" },
-        { time: "6:45-7:15", name: "Shower, grooming, dress", checklists: ["grooming", "dress"], listen: "gettingReady" },
+        { time: "6:45-7:15", name: "Shower, grooming, dress", shower: true, checklists: ["grooming", "dress"], listen: "gettingReady" },
         { time: "7:15-7:30", name: "Shake + breakfast + morning brief", type: "breakfast", listen: "brief", brief: true },
         { time: "7:30-8:30", name: "Work block, then leave", type: "work", listen: "drive" },
       ],
@@ -105,7 +105,7 @@ window.ROUTINE = {
         { time: "5:45-6:05", name: "Shake + light breakfast + morning brief", type: "breakfast", listen: "brief", brief: true },
         { time: "6:05-6:10", name: "Grab practice bag + water, leave", listen: "drive" },
         { time: "6:30-9:45", name: "Practice" },
-        { time: "10:05-10:35", name: "Home: shower, wash face, skincare", checklists: ["grooming"], listen: "gettingReady" },
+        { time: "10:05-10:35", name: "Home: shower, wash face, skincare", shower: true, checklists: ["grooming"], listen: "gettingReady" },
         { time: "Afternoon", name: "Long work block (~3 hr) + free time", type: "work" },
       ],
     },
@@ -117,7 +117,7 @@ window.ROUTINE = {
         { time: "6:00-6:15", name: "Wake up + warm-up", checklists: ["wake", "warmup"], listen: "quiet" },
         { time: "6:15-7:45", name: "Tonal: {tonal}", details: "{tonalNote}", listen: "training" },
         { time: "7:45-8:00", name: "Mobility / posture", checklists: ["mobility"], listen: "mobility" },
-        { time: "8:00-8:30", name: "Shower + grooming", checklists: ["grooming"], listen: "gettingReady" },
+        { time: "8:00-8:30", name: "Shower + grooming", shower: true, checklists: ["grooming"], listen: "gettingReady" },
         { time: "8:30-9:00", name: "Protein pancakes + morning brief", type: "breakfast", listen: "brief", brief: true },
 
         // Sunday extras
@@ -170,11 +170,12 @@ window.ROUTINE = {
           { time: "17:15-18:00", name: "Work block 1", type: "work", listen: "focus" },
           { time: "18:00-18:30", name: "Dinner" },
           { time: "18:30-19:45", name: "Work block 2", type: "work", listen: "focus" },
-          { time: "19:45-20:15", name: "Free time", details: "Gaming, videos", listen: "free" },
-          { time: "20:15-20:25", name: "Shut-down", checklists: ["shutdown"], listen: "nightly", brief: true },
-          { time: "20:25-20:35", name: "Night-before checklist + house reset",
+          { time: "19:45-20:05", name: "Free time", details: "Gaming, videos", listen: "free" },
+          { time: "20:05-20:15", name: "Shut-down", checklists: ["shutdown"], listen: "nightly", brief: true },
+          { time: "20:15-20:25", name: "Night-before checklist + house reset",
             checklists: ["nightBefore", { title: "House", items: ["House reset"] }] },
-          { time: "20:35-20:45", name: "Skincare + teeth", checklists: ["skincare"] },
+          { time: "20:25-20:45", name: "Shower, skincare, teeth", shower: true,
+            checklists: [{ items: ["Shower (wash face)"] }, "skincare"] },
           { time: "20:45-21:00", name: "Read", details: "Book, phone away", listen: "phoneAway" },
           { time: "21:00", name: "Lights out", listen: "phoneAway" },
         ],
@@ -189,7 +190,7 @@ window.ROUTINE = {
             checklists: ["nightBefore", { title: "Practice", items: ["Pack practice bag"] }] },
           { time: "18:25", name: "Leave for practice", listen: "drive" },
           { time: "18:45-21:15", name: "Practice" },
-          { time: "21:35-22:05", name: "Home: shake, shower, skincare, teeth",
+          { time: "21:35-22:05", name: "Home: shake, shower, skincare, teeth", shower: true,
             checklists: [{ title: "Home", items: ["Seeq shake or protein snack", "Shower (always wash face)"] }, "skincare"] },
           { time: "22:05-22:15", name: "2-min journal + tomorrow's top 3",
             details: "Nightly Brief is waiting if you want it, but lights out comes first.", brief: true,
@@ -203,7 +204,7 @@ window.ROUTINE = {
         steps: [
           { time: "19:35", name: "Home from practice" },
           { time: "19:35-20:05", name: "Dinner" },
-          { time: "20:05-20:35", name: "Shower, skincare, teeth",
+          { time: "20:05-20:35", name: "Shower, skincare, teeth", shower: true,
             checklists: [{ items: ["Shower (wash face)"] }, "skincare"] },
           { time: "20:35-20:50", name: "Shut-down + night-before checklist",
             checklists: ["shutdown", "nightBefore"], listen: "nightly", brief: true },
@@ -322,6 +323,17 @@ window.ROUTINE = {
       daily: { label: "Daily",       days: ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] },
       mts:   { label: "Mon/Thu/Sat", days: ["mon", "thu", "sat"] },
     },
+  },
+
+  /* ---------- HAIR (every shower step marked shower: true) ----------
+     Each shower shows "Hair: ..." in its checklist. Set any day to
+     "both", "shampoo" or "conditioner".
+     Rule used: shampoo once a day, in the shower after the sweatiest
+     session; the other shower that day is conditioner only. */
+  hair: {
+    labels: { both: "Shampoo + conditioner", shampoo: "Shampoo only", conditioner: "Conditioner only" },
+    morning: { mon: "both",        tue: "conditioner", wed: "conditioner", thu: "both",        fri: "both",        sat: "both",        sun: "conditioner" },
+    night:   { mon: "conditioner", tue: "both",        wed: "both",        thu: "conditioner", fri: "conditioner", sat: "conditioner", sun: "both" },
   },
 
   /* ---------- EASY WEEK ---------- */

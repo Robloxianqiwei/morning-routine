@@ -108,7 +108,16 @@
       : nightFor(dayKey).steps;
     return raw
       .filter((s) => !(s.skipOn || []).includes(dayKey))
-      .map((s, i) => ({ ...s, id: (mode === "today" ? "s" : "n") + i, name: fill(s.name, vars), details: fill(s.details, vars) }));
+      .map((s, i) => ({ ...s, id: (mode === "today" ? "s" : "n") + i, name: fill(s.name, vars), details: fill(s.details, vars),
+        hair: s.shower ? hairFor(mode, dayKey) : "" }));
+  }
+
+  // "Hair: Shampoo + conditioner" etc. for a shower, from config.hair.
+  function hairFor(mode, dayKey) {
+    const h = C.hair;
+    if (!h) return "";
+    const pick = (h[mode === "today" ? "morning" : "night"] || {})[dayKey];
+    return pick ? (h.labels[pick] || pick) : "";
   }
 
   function resolveItem(item, tomorrowKey) {
@@ -129,7 +138,7 @@
   function groupsFor(step, dayKey) {
     const day = C.days[dayKey];
     const tomorrowKey = nextDay(dayKey);
-    return (step.checklists || []).map((g, gi) => {
+    const groups = (step.checklists || []).map((g, gi) => {
       const group = typeof g === "string" ? C.checklists[g] : g;
       if (!group) return null;
       let items = group.items
@@ -143,6 +152,15 @@
       items = items.map((it) => resolveItem(it, tomorrowKey));
       return { key: typeof g === "string" ? g : "g" + gi, title: group.title, items };
     }).filter(Boolean);
+    if (step.hair && groups.length) {
+      // Right after a "Shower…" item if there is one, else at the top of the first list.
+      const hairItem = { text: `Hair: ${step.hair}`, idx: "h", hl: true };
+      let gi = groups.findIndex((g) => g.items.some((it) => /^shower/i.test(it.text)));
+      const at = gi < 0 ? 0 : groups[gi].items.findIndex((it) => /^shower/i.test(it.text)) + 1;
+      if (gi < 0) gi = 0;
+      groups[gi].items.splice(at, 0, hairItem);
+    }
+    return groups;
   }
 
   /* ---------------- per-day state (resets each new day) ---------------- */
