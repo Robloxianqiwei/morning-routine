@@ -103,6 +103,60 @@ h1 { font-size: 30px; line-height: 1.1; font-weight: 750; letter-spacing: -0.025
   line-height: 1.35;
 }
 
+.banner b { color: var(--accent); font-weight: 700; }
+
+/* ---------- Tonal workout blocks ---------- */
+
+.check.block { align-items: flex-start; padding: 14px 16px; }
+.check.block .box { margin-top: 2px; }
+.b-top { display: block; font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent); font-weight: 650; font-variant-numeric: tabular-nums; }
+.b-top s { color: var(--faint); font-weight: 500; }
+.b-name { display: block; margin-top: 3px; font-size: 18px; font-weight: 680; line-height: 1.25; letter-spacing: -0.01em; }
+.b-detail { display: block; margin-top: 2px; font-size: 14px; color: var(--muted); }
+.b-moves { display: grid; gap: 8px; margin-top: 8px; }
+.b-move b { display: block; font-size: 16px; font-weight: 640; line-height: 1.25; }
+.b-move .b-detail { margin-top: 1px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
+.chip {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 3px 9px; border-radius: 999px;
+  font-size: 13px; line-height: 1.3; font-weight: 600;
+  background: var(--surface-2); color: var(--text);
+  white-space: nowrap;
+}
+.chip.reps { background: var(--accent-soft); color: var(--accent-text); }
+.chip.faint { background: transparent; border: 1px solid var(--line); color: var(--muted); font-weight: 550; }
+.chip.off { background: transparent; border: 1px dashed var(--line); color: var(--faint); }
+.chip.off s { color: var(--muted); }
+.check.block.on .b-name, .check.block.on .b-move b { color: var(--muted); }
+.check.block.on .chip { opacity: 0.6; }
+
+.howto { margin: 16px 0 0; text-align: left; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); }
+.howto summary { padding: 13px 16px; min-height: 48px; font-size: 15px; font-weight: 620; color: var(--muted); cursor: pointer; list-style: none; display: flex; align-items: center; }
+.howto summary::-webkit-details-marker { display: none; }
+.howto summary::after { content: "+"; margin-left: auto; font-size: 20px; line-height: 1; color: var(--faint); }
+.howto[open] summary::after { content: "–"; }
+.howto ul { margin: 0; padding: 0 16px 0 34px; font-size: 15px; color: var(--muted); line-height: 1.4; }
+.howto li + li { margin-top: 6px; }
+.howto p { margin: 10px 16px 14px; font-size: 13px; color: var(--faint); }
+
+/* ---------- training cycle pills ---------- */
+
+.cycle-box { margin-top: 14px; padding: 14px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); text-align: left; }
+.cycle-box p { margin: 10px 2px 0; font-size: 15px; color: var(--muted); line-height: 1.35; }
+.cycle { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.cy {
+  height: 46px; border-radius: 11px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  border: 1px solid var(--line); color: var(--faint);
+  font-variant-numeric: tabular-nums;
+}
+.cy b { font-size: 15px; font-weight: 700; line-height: 1.1; }
+.cy small { font-size: 10px; text-transform: uppercase; letter-spacing: 0.07em; font-weight: 650; }
+.cy.deload { border-style: dashed; }
+.cy.past { background: var(--surface-2); color: var(--muted); border-color: transparent; }
+.cy.now { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+
 /* ---------- Tonight reminders ---------- */
 
 /* One swipeable row so the header stays short. */
@@ -303,6 +357,28 @@ input[type="date"].field::-webkit-date-and-time-value { text-align: left; }
 .pform .btn { grid-column: 1 / -1; }
 .btn.saved { background: rgba(108, 200, 144, 0.16); color: var(--good); }
 
+/* run log */
+.pform .lbl, .rpe legend { display: block; font-size: 13px; color: var(--muted); margin: 0 0 6px 2px; padding: 0; }
+.mmss { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 4px; }
+.mmss .field { padding: 0 8px; text-align: center; font-variant-numeric: tabular-nums; }
+.mmss b { color: var(--faint); font-weight: 700; }
+.field.out { display: flex; align-items: center; color: var(--accent-text); font-weight: 700; font-variant-numeric: tabular-nums; background: transparent; border-style: dashed; }
+.rpe { grid-column: 1 / -1; border: 0; margin: 0; padding: 0; min-width: 0; }
+.rpe-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.rpe-opt, .seg-opt { position: relative; display: block; }
+.rpe-opt input, .seg-opt input { position: absolute; opacity: 0; inset: 0; margin: 0; pointer-events: none; }
+.pform .rpe-opt span {
+  margin: 0; color: var(--muted);
+  height: 46px; border-radius: 12px; display: grid; place-items: center;
+  background: var(--surface); border: 1px solid var(--line);
+  font-size: 17px; font-weight: 650; color: var(--muted); font-variant-numeric: tabular-nums; cursor: pointer;
+}
+.pform .rpe-opt input:checked + span { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.rpe-opt input:focus-visible + span, .seg-opt input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pform .seg { margin-top: 0; }
+.pform .seg-opt span { margin: 0; height: 44px; border-radius: 10px; display: grid; place-items: center; font-size: 15px; font-weight: 620; color: var(--muted); cursor: pointer; }
+.pform .seg-opt input:checked + span { background: var(--surface-2); color: var(--accent); }
+
 /* ---------- action bar ---------- */
 
 .actions { display: grid; grid-template-columns: 74px 1fr 74px; gap: 10px; padding: 10px 16px 12px; }
@@ -387,8 +463,26 @@ input[type="date"].field::-webkit-date-and-time-value { text-align: left; }
 .seg button { height: 44px; border-radius: 10px; font-size: 15px; font-weight: 620; color: var(--muted); }
 .seg button[aria-pressed="true"] { background: var(--surface-2); color: var(--accent); box-shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset; }
 
+.seg.four { grid-template-columns: repeat(4, 1fr); }
+.seg.four button { font-size: 14px; padding: 0 2px; }
+
 .date-row { margin-top: 12px; display: flex; gap: 10px; }
 .date-row .field { flex: 1; }
+
+/* pace + Strength Score table */
+.ptable { width: 100%; margin-top: 10px; border-collapse: separate; border-spacing: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; font-variant-numeric: tabular-nums; table-layout: fixed; }
+.ptable th, .ptable td { padding: 10px 8px; text-align: right; vertical-align: top; }
+.ptable th:first-child { text-align: left; padding-left: 14px; width: 30%; }
+.ptable td:last-child, .ptable th:last-child { padding-right: 14px; }
+.ptable thead th { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--faint); font-weight: 650; border-bottom: 1px solid var(--line); }
+.ptable thead small { display: block; text-transform: none; letter-spacing: 0; font-weight: 500; font-size: 11px; }
+.ptable tbody tr + tr > * { border-top: 1px solid var(--line); }
+.ptable tbody th { font-size: 14px; font-weight: 650; color: var(--text); }
+.ptable tbody th small { display: block; font-size: 11px; color: var(--faint); font-weight: 600; }
+.ptable td b { display: block; font-size: 17px; font-weight: 700; }
+.ptable td small { display: block; font-size: 12px; color: var(--faint); }
+.ptable td small.up { color: var(--good); }
+.ptable td.na { color: var(--faint); }
 
 /* ---------- progress tab ---------- */
 

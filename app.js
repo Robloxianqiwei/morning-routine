@@ -3,13 +3,16 @@
   "use strict";
 
   const C = window.ROUTINE;
+  const T = C.training || null;
   const DAY_KEYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
   const DAY_NAMES = { sun: "Sunday", mon: "Monday", tue: "Tuesday", wed: "Wednesday", thu: "Thursday", fri: "Friday", sat: "Saturday" };
 
-  // ?day=sat previews another day (for checking the config). Previews never touch the real day's progress.
+  // ?day=sat previews another day of this week; ?date=2027-01-11 previews a date (for checking
+  // the config and the deload weeks). Previews never touch the real day's checkmarks.
   const params = new URLSearchParams(location.search);
   const DAY_OVERRIDE = DAY_KEYS.includes(params.get("day")) ? params.get("day") : null;
-  const SLOT = DAY_OVERRIDE ? "-preview" : "";
+  const DATE_OVERRIDE = /^\d{4}-\d{2}-\d{2}$/.test(params.get("date") || "") ? params.get("date") : null;
+  const SLOT = DAY_OVERRIDE || DATE_OVERRIDE ? "-preview" : "";
 
   const view = document.getElementById("view");
   const tabsEl = document.getElementById("tabs");
@@ -57,13 +60,25 @@
   const fmtWindow = (t) => { const [a, b] = t.split("-"); return b ? `${fmtHM(a)} – ${fmtHM(b)}` : fmtHM(a); };
   const shortDate = (d) => d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
   const longDate = (d) => d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+  const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+  const mondayOf = (d) => addDays(new Date(d.getFullYear(), d.getMonth(), d.getDate()), -((d.getDay() + 6) % 7));
+  const fmtSecs = (s) => (s == null ? "–" : `${Math.floor(s / 60)}:${pad(Math.round(s % 60))}`);
 
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
 
   function ctx() {
-    const now = new Date();
-    const dayKey = DAY_OVERRIDE || DAY_KEYS[now.getDay()];
-    return { now, dayKey, dateKey: ymd(now) + (DAY_OVERRIDE ? ":" + DAY_OVERRIDE : "") };
+    const real = new Date();
+    let now = real;
+    if (DATE_OVERRIDE) {
+      now = parseYMD(DATE_OVERRIDE);
+      now.setHours(real.getHours(), real.getMinutes(), real.getSeconds());
+    }
+    if (DAY_OVERRIDE) {
+      // That weekday in the same Monday–Sunday week, so the training week matches.
+      now = addDays(now, (DAY_KEYS.indexOf(DAY_OVERRIDE) + 6) % 7 - (now.getDay() + 6) % 7);
+    }
+    const dayKey = DAY_KEYS[now.getDay()];
+    return { now, dayKey, dateKey: ymd(now) + (SLOT ? ":preview" : "") };
   }
   const nextDay = (key) => DAY_KEYS[(DAY_KEYS.indexOf(key) + 1) % 7];
   const nightFor = (dayKey) => C.tonight.nights[C.tonight.byDay[dayKey]];
@@ -71,7 +86,7 @@
   /* ---------------- settings ---------------- */
 
   function settings() {
-    return { shave: C.shaving.default, easyWeekStart: "", ...store.get("settings", {}) };
+    return { shave: C.shaving.default, cycleStart: "", ...store.get("settings", {}) };
   }
   function saveSetting(key, value) {
     store.set("settings", { ...settings(), [key]: value });
@@ -82,17 +97,35 @@
     return mode.days.includes(dayKey);
   }
 
-  function easyWeekInfo(date) {
-    const start = settings().easyWeekStart;
-    if (!start) return null;
-    const n = C.easyWeek.everyNthWeek;
-    const startDate = parseYMD(start);
-    const week = Math.floor((dayNumber(date) - dayNumber(startDate)) / 7);
-    const mod = ((week % n) + n) % n;
-    const isEasy = mod === 0;
-    const next = new Date(startDate);
-    next.setDate(next.getDate() + (week + (isEasy ? n : n - mod)) * 7);
-    return { isEasy, next };
+  /* ---------------- training cycle (Week 1 → 4 deload → 1) ----------------
+     Moves on every Monday from config's cycleStart, or from the week Stephen
+     picked in Settings (saved as settings.cycleStart).                        */
+
+  function cycleInfo(date) {
+    if (!T) return null;
+    const n = T.cycleWeeks || 4;
+    const start = mondayOf(parseYMD(settings().cycleStart || T.cycleStart));
+    const weekStart = mondayOf(date);
+    const weeks = Math.floor((dayNumber(weekStart) - dayNumber(start)) / 7);
+    if (weeks < 0) return { before: true, start, n };
+    const week = (weeks % n) + 1;
+    const isDeload = week === n;
+    return { week, n, isDeload, weekStart, nextDeload: addDays(weekStart, (isDeload ? n : n - week) * 7) };
+  }
+
+  const weekText = (ci) => (ci.before
+    ? `Week 1 starts ${shortDate(ci.start)}`
+    : `Week ${ci.week} of ${ci.n}${ci.isDeload ? " · deload" : ""}`);
+
+  // Four pills: W1 W2 W3 W4 deload, the current one lit.
+  function cycleStripHTML(ci) {
+    if (!ci) return "";
+    let pills = "";
+    for (let w = 1; w <= ci.n; w++) {
+      const state = ci.before ? "" : w < ci.week ? " past" : w === ci.week ? " now" : "";
+      pills += `<li class="cy${state}${w === ci.n ? " deload" : ""}"><b>W${w}</b>${w === ci.n ? "<small>Deload</small>" : ""}</li>`;
+    }
+    return `<ol class="cycle" aria-label="${esc(weekText(ci))}">${pills}</ol>`;
   }
 
   /* ---------------- building steps ---------------- */
@@ -120,12 +153,18 @@
     return pick ? (h.labels[pick] || pick) : "";
   }
 
-  function resolveItem(item, tomorrowKey) {
+  function resolveItem(item, tomorrowKey, tomorrowDate) {
     const tom = C.days[tomorrowKey];
     if (item.type === "tonal") {
+      const ci = cycleInfo(tomorrowDate);
+      const deload = ci && ci.isDeload ? `deload: 1 set less, ${T.deloadOff.join(", ")} off` : "";
       return tom.tonal
-        ? { ...item, note: `Tomorrow: ${[tom.tonal, tom.tonalNote].filter(Boolean).join(" · ")}` }
+        ? { ...item, note: `Tomorrow: ${[tom.tonal, tom.tonalNote, deload].filter(Boolean).join(" · ")}` }
         : { ...item, note: "Nothing to queue: no Tonal tomorrow", disabled: true };
+    }
+    if (item.type === "alarm") {
+      const first = buildSteps("today", tomorrowKey).find((s) => isClock(s.time));
+      return first ? { ...item, note: `Tomorrow: wake ${fmtHM(first.time.split("-")[0])}` } : item;
     }
     if (item.type === "bha") {
       return isShaveDay(tomorrowKey)
@@ -135,9 +174,23 @@
     return item;
   }
 
-  function groupsFor(step, dayKey) {
+  // Night-before line on Sunday nights: which training week starts tomorrow.
+  function cycleExtra(date) {
+    const tomorrow = addDays(date, 1);
+    if (tomorrow.getDay() !== 1) return null;
+    const now = cycleInfo(date), next = cycleInfo(tomorrow);
+    if (!next || next.before) return null;
+    if (next.isDeload) {
+      return `Tomorrow starts Week ${next.week}: deload. Build each Tonal workout with 1 set less per exercise, ${T.deloadOff.join(", ")} off.`;
+    }
+    if (next.week === 1 && now && now.isDeload) return "Deload's done. Tomorrow is Week 1 again: full sets, modes back on.";
+    return `Tomorrow starts Week ${next.week} of ${next.n}.`;
+  }
+
+  function groupsFor(step, dayKey, date) {
     const day = C.days[dayKey];
     const tomorrowKey = nextDay(dayKey);
+    const tomorrowDate = addDays(date, 1);
     const groups = (step.checklists || []).map((g, gi) => {
       const group = typeof g === "string" ? C.checklists[g] : g;
       if (!group) return null;
@@ -147,9 +200,11 @@
         .filter((it) => !it.tonalOnly || day.tonal);
       if (group.nightExtras) {
         const extras = (C.tonight.extrasByNight[dayKey] || []).map((text, i) => ({ text, idx: "x" + i, hl: true }));
+        const cy = cycleExtra(date);
+        if (cy) extras.unshift({ text: cy, idx: "cy", hl: true });
         items = [...extras, ...items];
       }
-      items = items.map((it) => resolveItem(it, tomorrowKey));
+      items = items.map((it) => resolveItem(it, tomorrowKey, tomorrowDate));
       return { key: typeof g === "string" ? g : "g" + gi, title: group.title, items };
     }).filter(Boolean);
     if (step.hair && groups.length) {
@@ -185,6 +240,11 @@
 
   function progressLog() {
     return store.get("progress", []).slice().sort((a, b) => a.date.localeCompare(b.date));
+  }
+
+  // 2-mile runs: { date, kind: "steady" | "tempo", secs, pace (secs per mile), rpe }
+  function runLog() {
+    return store.get("runs", []).slice().sort((a, b) => a.date.localeCompare(b.date) || a.kind.localeCompare(b.kind));
   }
 
   /* ---------------- UI state ---------------- */
@@ -240,9 +300,12 @@
     let title, sub, extra = "";
     if (mode === "today") {
       title = DAY_NAMES[c.dayKey];
-      sub = splitNowrap(C.days[c.dayKey].label);
-      const ew = easyWeekInfo(c.now);
-      if (ew && ew.isEasy) extra = `<div class="banner" role="note">${esc(C.easyWeek.banner)}</div>`;
+      const ci = cycleInfo(c.now);
+      sub = splitNowrap([C.days[c.dayKey].label, ci && !ci.isDeload ? weekText(ci) : ""].filter(Boolean).join(" · "));
+      if (ci && ci.isDeload) {
+        const rest = T.deloadBanner.replace(/^Deload week:\s*/, "");
+        extra = `<div class="banner" role="note"><b>Week ${ci.week} of ${ci.n} · Deload.</b> ${esc(rest.charAt(0).toUpperCase() + rest.slice(1))}</div>`;
+      }
     } else {
       title = "Tonight";
       sub = `<span class="nw">${esc(nightFor(c.dayKey).label)}</span>`;
@@ -323,9 +386,150 @@
         <p class="brief-tip" hidden>${esc(C.briefHelp)}</p></div>`;
     }
     if (step.type === "breakfast") h += breakfastHTML(mode, c, st, step);
-    if (step.type === "progress") h += progressFormHTML(ymd(c.now), "today");
-    h += groupsFor(step, c.dayKey).map((g) => groupHTML(mode, g, step.id, st.checks, step.name)).join("");
+    if (step.type === "tonal") h += workoutHTML(mode, step, st, c);
+    if (step.type === "run") h += runStepHTML(step, c);
+    if (step.type === "progress") h += checkinCycleHTML(c.now) + progressFormHTML(ymd(c.now), "today");
+    h += groupsFor(step, c.dayKey, c.now).map((g) => groupHTML(mode, g, step.id, st.checks, step.name)).join("");
     return h + `</article>`;
+  }
+
+  /* ---------- Tonal workout (inside a type: "tonal" step) ---------- */
+
+  const repsText = (r) => (/sec/.test(r) ? r : /\/side/.test(r) ? r.replace("/side", " reps/side") : `${r} reps`);
+
+  function workoutHTML(mode, step, st, c) {
+    const w = T && T.workouts[c.dayKey];
+    if (!w) return "";
+    const ci = cycleInfo(c.now);
+    const deload = !!(ci && ci.isDeload);
+    const items = w.blocks.map((b, i) => blockHTML(mode, `${step.id}|w|${i}`, b, i, deload, !!st.checks[`${step.id}|w|${i}`])).join("");
+    const label = ci ? (ci.before ? "Blocks" : `Blocks · ${weekText(ci)}`) : "Blocks";
+    // (In a deload week the header banner says so; the blocks below show the cut sets and modes.)
+    return `${w.focus ? `<p class="details">${esc(w.focus)}</p>` : ""}
+      <section class="group"><h3>${esc(label)}</h3><ul class="checks blocks">${items}</ul></section>
+      <details class="howto"><summary>How to progress</summary>
+        <ul>${T.progression.map((p) => `<li>${esc(p)}</li>`).join("")}</ul>
+        <p>Equipment: ${esc(T.equipment)}</p>
+      </details>`;
+  }
+
+  function chip(text, cls = "") {
+    return `<span class="chip${cls ? " " + cls : ""}">${text}</span>`;
+  }
+
+  // Mode / assistance chip; in a deload week Chains, Eccentric and Burnout show as off.
+  function modeChip(name, deload) {
+    if (!name) return "";
+    if (deload && T.deloadOff.includes(name)) return chip(`<s>${esc(name)}</s> off`, "off");
+    return chip(esc(name));
+  }
+
+  function blockHTML(mode, id, b, i, deload, on) {
+    const rest = b.compound ? T.rest.compound : T.rest.other;
+    let count, body;
+    if (b.circuit) {
+      const rounds = deload ? Math.max(1, b.rounds - 1) : b.rounds;
+      count = `${rounds} rounds${deload ? ` <s>${b.rounds}</s>` : ""}`;
+      body = `<span class="b-name">${esc(b.circuit)}</span>
+        <span class="b-moves">${b.moves.map((m) => `<span class="b-move"><b>${esc(m.move)}</b>
+          <span class="b-detail">${esc([m.gear, repsText(m.reps), m.mode].filter(Boolean).join(" · "))}</span></span>`).join("")}</span>
+        <span class="chips">${chip(esc(rest), "faint")}</span>`;
+    } else {
+      const sets = deload ? Math.max(1, b.sets - 1) : b.sets;
+      count = `${sets} sets${deload ? ` <s>${b.sets}</s>` : ""}`;
+      body = `<span class="b-name">${esc(b.move)}</span>
+        <span class="b-detail">${esc(b.gear)}</span>
+        <span class="chips">${chip(esc(repsText(b.reps)), "reps")}${modeChip(b.mode, deload)}${modeChip(b.assist, deload)}${chip(esc(rest), "faint")}</span>`;
+    }
+    return `<li><button class="check block${on ? " on" : ""}" data-act="check" data-scope="${mode}" data-id="${esc(id)}" aria-pressed="${on}">
+      <span class="box">${ICON.check}</span>
+      <span class="txt"><span class="b-top">Block ${i + 1} · ${count}</span>${body}</span>
+    </button></li>`;
+  }
+
+  /* ---------- 2-mile run log (inside a type: "run" step, and on Progress) ---------- */
+
+  function runStepHTML(step, c) {
+    const R = T && T.runs[step.run];
+    if (!R) return "";
+    return `<p class="details">${esc(R.how)}</p>${runFormHTML(ymd(c.now), step.run, "today")}`;
+  }
+
+  function runFormHTML(date, kind, where) {
+    const entry = runLog().find((e) => e.date === date && e.kind === kind) || {};
+    const miles = (T.runs[kind] || {}).miles || 2;
+    const head = where === "tab"
+      ? `<label class="wide"><span>Date</span><input class="field" type="date" name="date" value="${esc(date)}" required></label>
+         <div class="wide"><span class="lbl">Which run</span><div class="seg" role="radiogroup" aria-label="Which run">
+           ${Object.entries(T.runs).map(([k, r]) => `<label class="seg-opt"><input type="radio" name="kind" value="${esc(k)}" ${k === kind ? "checked" : ""}><span>${esc(r.label)}</span></label>`).join("")}
+         </div></div>`
+      : `<input type="hidden" name="date" value="${esc(date)}"><input type="hidden" name="kind" value="${esc(kind)}">`;
+    const min = entry.secs != null ? Math.floor(entry.secs / 60) : "";
+    const sec = entry.secs != null ? pad(entry.secs % 60) : "";
+    let rpe = "";
+    for (let n = 1; n <= 10; n++) {
+      rpe += `<label class="rpe-opt"><input type="radio" name="rpe" value="${n}" ${entry.rpe === n ? "checked" : ""}><span>${n}</span></label>`;
+    }
+    return `<form class="pform" data-form="run" data-where="${where}" data-miles="${miles}" autocomplete="off">
+      ${head}
+      <div><span class="lbl">Finish time (${miles} mi)</span>
+        <div class="mmss"><input class="field" name="min" inputmode="numeric" pattern="[0-9]*" maxlength="3" placeholder="min" aria-label="Minutes" value="${esc(min)}"><b>:</b><input class="field" name="sec" inputmode="numeric" pattern="[0-9]*" maxlength="2" placeholder="sec" aria-label="Seconds" value="${esc(sec)}"></div>
+      </div>
+      <div><span class="lbl">Pace per mile</span><output class="field out" name="pace">${entry.pace != null ? fmtSecs(entry.pace) : "–"}</output></div>
+      <fieldset class="wide rpe"><legend class="lbl">Effort (RPE 1–10)</legend><div class="rpe-grid">${rpe}</div></fieldset>
+      <button class="btn" type="submit">${entry.date ? "Update" : "Save"} run</button>
+    </form>`;
+  }
+
+  function runFormSecs(form) {
+    const min = parseInt(form.elements.min.value || "0", 10) || 0;
+    const sec = parseInt(form.elements.sec.value || "0", 10) || 0;
+    return { min, sec, secs: min * 60 + sec };
+  }
+
+  function updatePace(form) {
+    const { sec, secs } = runFormSecs(form);
+    const out = form.elements.pace;
+    const miles = Number(form.dataset.miles) || 2;
+    out.value = secs > 0 && sec < 60 ? fmtSecs(Math.round(secs / miles)) : "–";
+  }
+
+  function saveRun(form) {
+    const f = new FormData(form);
+    const date = String(f.get("date") || "");
+    const kind = String(f.get("kind") || "");
+    const { sec, secs } = runFormSecs(form);
+    if (!date || !T.runs[kind]) return;
+    if (secs <= 0 || sec >= 60) { form.elements[sec >= 60 ? "sec" : "min"].focus(); return; }
+    const miles = T.runs[kind].miles || 2;
+    const entry = { date, kind, secs, pace: Math.round(secs / miles), rpe: num(f.get("rpe")) };
+    const log = store.get("runs", []).filter((e) => !(e.date === date && e.kind === kind));
+    log.push(entry);
+    store.set("runs", log);
+    if (form.dataset.where === "tab") {
+      render({ keepScroll: true });
+    } else {
+      const btn = form.querySelector("button[type=submit]");
+      btn.textContent = "Run saved ✓";
+      btn.classList.add("saved");
+      document.activeElement && document.activeElement.blur();
+    }
+  }
+
+  // On Sunday's check-in: where the 4-week counter stands and what tomorrow is.
+  function checkinCycleHTML(date) {
+    const ci = cycleInfo(date);
+    if (!ci) return "";
+    const next = cycleInfo(addDays(date, 1));
+    let text;
+    if (ci.before) {
+      text = next.before ? `Week 1 of the 4-week cycle starts ${longDate(ci.start)}.` : "Week 1 of the 4-week cycle starts tomorrow.";
+    } else if (date.getDay() === 0) {
+      text = `Week ${ci.week} of ${ci.n} done. Tomorrow: Week ${next.week}${next.isDeload ? ", deload week" : next.week === 1 ? ", back to full sets" : ""}.`;
+    } else {
+      text = `${weekText(ci)}.`;
+    }
+    return `<div class="cycle-box">${cycleStripHTML(ci)}<p>${esc(text)}</p></div>`;
   }
 
   function breakfastHTML(mode, c, st, step) {
@@ -504,32 +708,114 @@
 
     const history = log.length
       ? `<ul class="history">${log.slice().reverse().map((e) => `<li>
-          <div class="h-main"><b>${longDate(parseYMD(e.date))}</b> · ${fmtNum(e.weight, 1)} ${esc(unit)} · score ${fmtNum(e.score, 0)}
+          <div class="h-main"><b>${longDate(parseYMD(e.date))}</b>${e.week ? ` · W${e.week}` : ""} · ${fmtNum(e.weight, 1)} ${esc(unit)} · score ${fmtNum(e.score, 0)}
             ${e.note ? `<span class="h-note">${esc(e.note)}</span>` : ""}</div>
           <button class="h-del" data-act="del-entry" data-date="${esc(e.date)}" aria-label="Delete ${esc(e.date)}">${ICON.trash}</button>
         </li>`).join("")}</ul>`
       : "";
 
+    const runs = runLog();
+    const runHistory = runs.length
+      ? `<ul class="history">${runs.slice().reverse().map((r) => `<li>
+          <div class="h-main"><b>${longDate(parseYMD(r.date))}</b> · ${esc((T.runs[r.kind] || {}).label || r.kind)}
+            <span class="h-note">${fmtSecs(r.secs)} · ${fmtSecs(r.pace)}/mi${r.rpe ? ` · RPE ${r.rpe}` : ""}</span></div>
+          <button class="h-del" data-act="del-run" data-date="${esc(r.date)}" data-kind="${esc(r.kind)}" aria-label="Delete ${esc(r.date)} ${esc(r.kind)} run">${ICON.trash}</button>
+        </li>`).join("")}</ul>`
+      : "";
+
+    const ci = cycleInfo(c.now);
+    const cycleText = !ci ? "" : ci.before
+      ? `Week 1 starts ${longDate(ci.start)}. Every 4th week is a deload.`
+      : ci.isDeload
+        ? `Deload week: 1 set less per exercise, ${T.deloadOff.join(", ")} off. Week 1 starts ${longDate(addDays(ci.weekStart, 7))}.`
+        : `Week ${ci.week} of ${ci.n}. Next deload week starts ${longDate(ci.nextDeload)}.`;
+    const todayDay = C.days[c.dayKey] || {};
+    const defaultRun = (todayDay.steps || (C.days[todayDay.sameAs] || {}).steps || []).find((s) => s.type === "run");
+
     return `<section class="screen">
-      <header class="top"><h1>Progress</h1><p class="sub">Sunday log · compare trends, not single weeks</p></header>
+      <header class="top"><h1>Progress</h1><p class="sub">Sunday check-in + runs · compare trends, not single weeks</p></header>
       <div class="page">
+        ${ci ? `<h2 class="section">Training cycle</h2><div class="cycle-box">${cycleStripHTML(ci)}<p>${esc(cycleText)}</p></div>` : ""}
         <h2 class="section">Last 4 weeks</h2>
-        ${log.length ? `<div class="weeks">${weeks}</div>${trend}` : `<div class="empty-note">No entries yet. Log one on Sunday after the progress check.</div>`}
-        <h2 class="section">Log an entry</h2>
+        ${log.length ? `<div class="weeks">${weeks}</div>${trend}` : `<div class="empty-note">No entries yet. Log one on Sunday at the check-in.</div>`}
+        ${T ? `<h2 class="section">Run pace + Strength Score</h2>${paceTrendHTML(runs, log)}` : ""}
+        <h2 class="section">Log a Sunday check-in</h2>
         ${progressFormHTML(ymd(c.now), "tab")}
-        ${log.length ? `<h2 class="section">All entries</h2>${history}` : ""}
+        ${T ? `<h2 class="section">Log a run</h2>${runFormHTML(ymd(c.now), defaultRun ? defaultRun.run : "steady", "tab")}` : ""}
+        ${runs.length ? `<h2 class="section">All runs</h2>${runHistory}` : ""}
+        ${log.length ? `<h2 class="section">All check-ins</h2>${history}` : ""}
       </div>
     </section>`;
+  }
+
+  // One row per Monday–Sunday week: steady pace, tempo pace, Strength Score, each vs the week before.
+  function paceTrendHTML(runs, log) {
+    const weeks = new Map();
+    const row = (dateStr) => {
+      const k = ymd(mondayOf(parseYMD(dateStr)));
+      if (!weeks.has(k)) weeks.set(k, {});
+      return weeks.get(k);
+    };
+    runs.forEach((r) => { row(r.date)[r.kind] = r.pace; });
+    log.forEach((e) => { if (e.score != null) row(e.date).score = e.score; });
+    const rows = [...weeks.entries()].sort((a, b) => a[0].localeCompare(b[0])).slice(-6)
+      .map(([k, w]) => ({ monday: parseYMD(k), ...w }));
+    if (!rows.length) return `<div class="empty-note">Log the Thursday and Saturday runs and your pace trend shows up here, next to your Strength Score.</div>`;
+
+    const kinds = Object.keys(T.runs);
+    const last = {};
+    const fmtPaceDelta = (a, b) => {
+      const d = b - a;
+      return d === 0 ? "±0" : `${d < 0 ? "−" : "+"}${fmtSecs(Math.abs(d))}`;
+    };
+    const cell = (key, v) => {
+      if (v == null) return `<td class="na">–</td>`;
+      const prev = last[key];
+      last[key] = v;
+      if (prev == null) return `<td><b>${key === "score" ? fmtNum(v, 0) : fmtSecs(v)}</b></td>`;
+      const better = key === "score" ? v > prev : v < prev;
+      const delta = key === "score" ? fmtDelta(prev, v, 0) : fmtPaceDelta(prev, v);
+      return `<td><b>${key === "score" ? fmtNum(v, 0) : fmtSecs(v)}</b><small class="${better ? "up" : ""}">${delta}</small></td>`;
+    };
+    const body = rows.map((r) => {
+      const ci = cycleInfo(r.monday);
+      const tag = ci && !ci.before ? `W${ci.week}${ci.isDeload ? " · deload" : ""}` : "";
+      return `<tr><th scope="row">${esc(shortDate(r.monday))}${tag ? `<small>${esc(tag)}</small>` : ""}</th>
+        ${kinds.map((k) => cell(k, r[k])).join("")}${cell("score", r.score)}</tr>`;
+    }).join("");
+
+    // First vs latest week that has each number.
+    const parts = [];
+    const span = (key) => {
+      const have = rows.filter((r) => r[key] != null);
+      return have.length >= 2 ? [have[0][key], have[have.length - 1][key]] : null;
+    };
+    kinds.forEach((k) => {
+      const s = span(k);
+      if (!s) return;
+      const d = s[1] - s[0];
+      parts.push(`${esc(T.runs[k].label.toLowerCase())} pace <b>${d === 0 ? "unchanged" : `${fmtSecs(Math.abs(d))}/mi ${d < 0 ? "faster" : "slower"}`}</b>`);
+    });
+    const s = span("score");
+    if (s) parts.push(`Strength Score <b>${fmtDelta(s[0], s[1], 0)}</b>`);
+
+    return `<table class="ptable">
+        <thead><tr><th scope="col">Week of</th>${kinds.map((k) => `<th scope="col">${esc(T.runs[k].label)}<small>per mi</small></th>`).join("")}<th scope="col">Score</th></tr></thead>
+        <tbody>${body}</tbody>
+      </table>
+      ${parts.length ? `<div class="trend">Across these ${rows.length} weeks: ${parts.join(", ")}.</div>` : ""}`;
   }
 
   function saveProgress(form) {
     const f = new FormData(form);
     const date = String(f.get("date") || "");
+    const ci = date ? cycleInfo(parseYMD(date)) : null;
     const entry = {
       date,
       weight: num(String(f.get("weight")).replace(",", ".")),
       score: num(f.get("score")),
       note: String(f.get("note") || "").trim(),
+      week: ci && !ci.before ? ci.week : null,
     };
     if (!date || (entry.weight == null && entry.score == null && !entry.note)) {
       form.querySelector("[name=weight]").focus();
@@ -540,7 +826,7 @@
     store.set("progress", log);
 
     if (form.dataset.where === "tab") {
-      render();
+      render({ keepScroll: true });
     } else {
       const btn = form.querySelector("button[type=submit]");
       btn.textContent = "Saved to Progress ✓";
@@ -555,12 +841,18 @@
 
   function renderSettings(c) {
     const s = settings();
-    const ew = easyWeekInfo(c.now);
-    const ewText = !s.easyWeekStart
-      ? `Pick the first day of an easy week. The banner then shows every ${C.easyWeek.everyNthWeek}th week from there.`
-      : ew.isEasy
-        ? `This week is an easy week. Next one starts ${longDate(ew.next)}.`
-        : `Next easy week starts ${longDate(ew.next)}.`;
+    const ci = cycleInfo(c.now);
+    const cyText = !ci ? "" : ci.before
+      ? `Week 1 starts ${longDate(ci.start)}.`
+      : ci.isDeload
+        ? `This is Week ${ci.week} of ${ci.n}: deload. Week 1 starts ${longDate(addDays(ci.weekStart, 7))}.`
+        : `This is Week ${ci.week} of ${ci.n}. Next deload week starts ${longDate(ci.nextDeload)}.`;
+    let weekButtons = "";
+    if (ci) {
+      for (let w = 1; w <= ci.n; w++) {
+        weekButtons += `<button data-act="set-week" data-v="${w}" aria-pressed="${!ci.before && ci.week === w}">${w === ci.n ? `${w} · deload` : `Week ${w}`}</button>`;
+      }
+    }
 
     return `<section class="screen">
       <header class="top"><h1>Settings</h1></header>
@@ -574,17 +866,16 @@
           </div>
         </div>
 
-        <div class="panel">
-          <h2>Easy week start date</h2>
-          <p id="ew-text">${esc(ewText)}</p>
-          <div class="date-row">
-            <input class="field" type="date" name="easyWeekStart" value="${esc(s.easyWeekStart)}" aria-label="Easy week start date">
-            ${s.easyWeekStart ? `<button class="btn ghost small" style="height:52px" data-act="clear-ew">Clear</button>` : ""}
-          </div>
-        </div>
+        ${ci ? `<div class="panel">
+          <h2>Training week</h2>
+          <p>${esc(cyText)}</p>
+          <p>It moves up by itself every Monday. Missed time or off track? Tap the week you're really on this week.</p>
+          <div class="seg four" role="group" aria-label="This week is">${weekButtons}</div>
+          ${s.cycleStart ? `<div class="row-actions"><button class="btn ghost small" data-act="reset-week">Back to the plan's dates (Week 1 = ${esc(shortDate(parseYMD(T.cycleStart)))})</button></div>` : ""}
+        </div>` : ""}
 
         <p class="fine">Everything is saved on this phone only. Today and Tonight reset each new day.
-        To change steps, times, meals, audio, or lists, edit <b>config.js</b>.</p>
+        To change steps, times, meals, workouts, audio, or lists, edit <b>config.js</b>.</p>
       </div>
     </section>`;
   }
@@ -657,33 +948,57 @@
       }
       case "uncheck-all": store.set("groceries", {}); render(); break;
       case "shave": saveSetting("shave", b.dataset.v); render({ keepScroll: true }); break;
-      case "clear-ew": saveSetting("easyWeekStart", ""); render({ keepScroll: true }); break;
+      case "set-week": {
+        // This week becomes the picked week: Week 1 started (picked − 1) weeks before this Monday.
+        const start = addDays(mondayOf(ctx().now), -(Number(b.dataset.v) - 1) * 7);
+        saveSetting("cycleStart", ymd(start));
+        render({ keepScroll: true });
+        break;
+      }
+      case "reset-week": saveSetting("cycleStart", ""); render({ keepScroll: true }); break;
       case "del-entry":
         if (window.confirm(`Delete the entry for ${longDate(parseYMD(b.dataset.date))}? This can't be undone.`)) {
           store.set("progress", store.get("progress", []).filter((x) => x.date !== b.dataset.date));
           render({ keepScroll: true });
         }
         break;
+      case "del-run": {
+        const label = (T.runs[b.dataset.kind] || {}).label || b.dataset.kind;
+        if (window.confirm(`Delete the ${label.toLowerCase()} run from ${longDate(parseYMD(b.dataset.date))}? This can't be undone.`)) {
+          store.set("runs", store.get("runs", []).filter((x) => !(x.date === b.dataset.date && x.kind === b.dataset.kind)));
+          render({ keepScroll: true });
+        }
+        break;
+      }
     }
   });
 
   view.addEventListener("submit", (e) => {
     const form = e.target;
     if (form.dataset.form === "progress") { e.preventDefault(); saveProgress(form); }
+    if (form.dataset.form === "run") { e.preventDefault(); saveRun(form); }
   });
 
-  // Editing the Sunday form after saving turns the button back into "Update".
   view.addEventListener("input", (e) => {
+    const runForm = e.target.closest('form[data-form="run"]');
+    if (runForm) updatePace(runForm);
+    // Editing a form on Today after saving turns the button back into "Update".
     const form = e.target.closest('form[data-where="today"]');
     const btn = form && form.querySelector("button.saved");
-    if (btn) { btn.classList.remove("saved"); btn.textContent = "Update to Progress"; }
+    if (btn) {
+      btn.classList.remove("saved");
+      btn.textContent = form.dataset.form === "run" ? "Update run" : "Update to Progress";
+    }
   });
 
+  // Picking a run on the Progress tab loads that run's saved numbers for the date.
   view.addEventListener("change", (e) => {
-    if (e.target.name === "easyWeekStart") {
-      saveSetting("easyWeekStart", e.target.value);
-      render({ keepScroll: true });
-    }
+    const form = e.target.closest('form[data-form="run"][data-where="tab"]');
+    if (!form || (e.target.name !== "kind" && e.target.name !== "date")) return;
+    const f = new FormData(form);
+    const wrap = document.createElement("div");
+    wrap.innerHTML = runFormHTML(String(f.get("date") || ymd(ctx().now)), String(f.get("kind") || "steady"), "tab");
+    form.replaceWith(wrap.firstElementChild);
   });
 
   tabsEl.addEventListener("click", (e) => {

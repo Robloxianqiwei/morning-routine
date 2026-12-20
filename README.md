@@ -4,7 +4,7 @@ Plain HTML/CSS/JS. No build step, no login, no backend. Works offline once opene
 
 | File | What it is |
 |---|---|
-| `config.js` | **All routine data**: steps, times, breakfasts, audio, checklists, Tonight, groceries, shaving days, easy-week rule. Edit this. |
+| `config.js` | **All routine data**: steps, times, breakfasts, audio, checklists, Tonight, groceries, shaving days, and `training`: the Tonal workouts (block by block), the two weekly 2-mile runs and the 4-week deload cycle. Edit this. |
 | `app.js` | App logic. You shouldn't need to touch it. |
 | `styles.css`, `index.html` | Look and layout. |
 | `sw.js`, `manifest.webmanifest`, `icons/` | Offline support and the home-screen icon. |
@@ -25,8 +25,14 @@ The app has to be on an `https://` address for iPhone to install it with offline
 2. Upload the folder to your host again.
 3. Open the app while online. It picks up the new version on that open; nothing to reinstall.
 
-Your checkmarks, Progress log, and settings live only on the phone. Deleting the home-screen app deletes them.
+Your checkmarks, Progress log (Sunday check-ins and runs), and settings live only on the phone. Deleting the home-screen app deletes them.
+
+## Training tracker
+
+- **Tonal steps** show that day's blocks: sets, reps, mode, assistance and rest. Tap a block when it's done.
+- **Deload counter:** Week 1 → 2 → 3 → 4 (deload) → 1, moving on every Monday from `training.cycleStart`. In Week 4 the app shows a banner, cuts one set from every block and marks Chains, Eccentric and Burnout off. Sunday's check-in and Sunday night's checklist say which week starts next. Settings → Training week fixes the week if you lose track.
+- **Runs:** Thursday's steady run and Saturday's tempo run each log finish time, pace per mile (worked out from the time) and effort (RPE 1–10). Progress shows pace by week next to the Strength Score.
 
 ## Previewing another day
 
-Add `?day=sat` (or `mon`, `tue`, ...) to the address to see that day's routine. Previews keep their own checkmarks and never touch the real day's.
+Add `?day=sat` (or `mon`, `tue`, ...) to the address to see that day of this week, or `?date=2027-01-11` to see any date (handy for checking a deload week). Previews keep their own checkmarks and never touch the real day's. Numbers saved from a preview do go into the real Progress log.

@@ -1,8 +1,8 @@
 /* =====================================================================
    MORNING ROUTINE — ALL ROUTINE DATA LIVES HERE
    ---------------------------------------------------------------------
-   Edit this file to change steps, times, breakfasts, audio, lists.
-   You never need to touch app.js.
+   Edit this file to change steps, times, breakfasts, audio, lists,
+   workouts. You never need to touch app.js.
 
    Quick guide
    - Times are "H:MM". Use 24h for afternoon/evening ("16:10", "21:00");
@@ -14,13 +14,20 @@
      · checklists: names from CHECKLISTS below, or an inline group:
          { title: "Practice", items: ["Pack practice bag"] }
      · listen: a key from LISTEN below (leave it out for no line).
-     · type: "breakfast" | "work" | "progress" adds that special block.
+     · type: "breakfast" | "work" | "progress" | "tonal" | "run"
+       adds that special block. "tonal" shows the day's workout from
+       TRAINING below; "run" needs run: "steady" or "tempo" and shows
+       the run log.
      · brief: true adds the "Brief didn't show up?" tip.
      · skipOn: ["sat"] hides the step on those days.
    - In names/details, {tonal} and {tonalNote} come from that day.
    - A checklist item can be a plain string, or
        { text: "...", shaveOnly: true }  → only on shave days
        { text: "...", tonalOnly: true }  → only on days with Tonal
+
+   Practice is off (Stephen, 2026-12-19) until he says so. The old
+   practice-season days and nights are in git history at commit b725d3c;
+   the "practice" night plan below is kept, unused, for when it's back.
    ===================================================================== */
 
 window.ROUTINE = {
@@ -33,18 +40,19 @@ window.ROUTINE = {
   briefHelp: "Check your computer is on, awake, and the Claude desktop app is open.",
 
   /* ---------- TODAY: EACH DAY'S MORNING ----------
+     Wake 5:30 Monday–Saturday, 7:00 Sunday. Leave 8:30 on school days.
      label     = subtitle under the day name
-     tonal     = that day's Tonal workout (also used by Tonight's
-                 "Queue tomorrow's Tonal workout"); leave out = no Tonal
+     tonal     = that day's Tonal workout name (also used by Tonight's
+                 "Queue tomorrow's Tonal workout"); leave out = no Tonal.
+                 The blocks themselves are in TRAINING → workouts.
      leave     = countdown target on the Today tab (leave out = none)
      sameAs    = reuse another day's steps                              */
   days: {
     mon: {
-      label: "Run + Chest + Core", tonal: "Chest + Core", breakfast: "scramble", leave: "8:30",
+      label: "Day 1 · Push + Abs A", tonal: "Push + Abs A", breakfast: "scramble", leave: "8:30",
       steps: [
-        { time: "5:00-5:15", name: "Wake up + warm-up", checklists: ["wake", "warmup"], listen: "quiet" },
-        { time: "5:15-6:15", name: "Tonal: {tonal}", details: "{tonalNote}", listen: "training" },
-        { time: "6:15-6:45", name: "2-mile run", listen: "training" },   // runs always come after Tonal
+        { time: "5:30-5:45", name: "Wake up + warm-up", checklists: ["wake", "warmup"], listen: "quiet" },
+        { time: "5:45-6:45", name: "Tonal: {tonal}", type: "tonal", listen: "training" },
         { time: "6:45-7:00", name: "Mobility / posture", checklists: ["mobility"], listen: "mobility" },
         { time: "7:00-7:30", name: "Shower + grooming", shower: true, checklists: ["grooming"], listen: "gettingReady" },
         { time: "7:30-7:45", name: "Dress, hair, cologne", checklists: ["dress"], listen: "gettingReady" },
@@ -54,71 +62,61 @@ window.ROUTINE = {
     },
 
     tue: {
-      label: "Back", tonal: "Back", breakfast: "yogurt", leave: "8:30",
-      steps: [
-        { time: "5:00-5:15", name: "Wake up + warm-up", checklists: ["wake", "warmup"], listen: "quiet" },
-        { time: "5:15-6:15", name: "Tonal: {tonal}", details: "{tonalNote}", listen: "training" },
-        { time: "6:15-6:30", name: "Mobility / posture", checklists: ["mobility"], listen: "mobility" },
-        { time: "6:30-7:00", name: "Shower + grooming", shower: true, checklists: ["grooming"], listen: "gettingReady" },
-        { time: "7:00-7:15", name: "Dress, hair, cologne", checklists: ["dress"], listen: "gettingReady" },
-        { time: "7:15-7:30", name: "Shake + breakfast + morning brief", type: "breakfast", listen: "brief", brief: true },
-        { time: "7:30-8:30", name: "Work block, then leave", type: "work", listen: "drive" },
-      ],
+      label: "Day 2 · Pull", tonal: "Pull", breakfast: "yogurt", leave: "8:30",
+      sameAs: "mon",   // same times as Monday
     },
 
     wed: {
-      label: "Shoulders + Arms · late start", tonal: "Shoulders + Arms", breakfast: "burrito", leave: "8:30",
-      steps: [
-        { time: "5:45-6:00", name: "Wake up + warm-up", checklists: ["wake", "warmup"], listen: "quiet" },
-        { time: "6:00-7:00", name: "Tonal: {tonal}", details: "{tonalNote}", listen: "training" },
-        { time: "7:00-7:15", name: "Mobility / posture", checklists: ["mobility"], listen: "mobility" },
-        { time: "7:15-7:45", name: "Shower + grooming", shower: true, checklists: ["grooming"], listen: "gettingReady" },
-        { time: "7:45-8:00", name: "Dress, hair, cologne", checklists: ["dress"], listen: "gettingReady" },
-        { time: "8:00-8:15", name: "Shake + breakfast + morning brief", type: "breakfast", listen: "brief", brief: true },
-        { time: "8:15-8:30", name: "Work block, then leave", type: "work", listen: "drive" },
-      ],
+      label: "Day 3 · Legs · late start", tonal: "Legs", breakfast: "burrito", leave: "8:30",
+      sameAs: "mon",
     },
 
     thu: {
-      label: "Rest day · Easy run", breakfast: "cottage", leave: "8:30",
+      label: "Day 4 · Abs B + Steady run", tonal: "Abs B", breakfast: "cottage", leave: "8:30",
       steps: [
-        { time: "5:45-6:00", name: "Wake up + warm-up", checklists: ["wake", "warmup"], listen: "quiet" },
-        { time: "6:00-6:30", name: "Easy 2-mile run", listen: "training" },
-        { time: "6:30-6:45", name: "Mobility / posture", checklists: ["mobility"], listen: "mobility" },
-        { time: "6:45-7:15", name: "Shower, grooming, dress", shower: true, checklists: ["grooming", "dress"], listen: "gettingReady" },
-        { time: "7:15-7:30", name: "Shake + breakfast + morning brief", type: "breakfast", listen: "brief", brief: true },
-        { time: "7:30-8:30", name: "Work block, then leave", type: "work", listen: "drive" },
+        { time: "5:30-5:45", name: "Wake up + warm-up", checklists: ["wake", "warmup"], listen: "quiet" },
+        { time: "5:45-6:05", name: "Tonal: {tonal}", type: "tonal", listen: "training" },
+        { time: "6:05-6:35", name: "2-mile run #1: steady", type: "run", run: "steady", listen: "training" },   // runs always come after Tonal
+        { time: "6:35-6:50", name: "Mobility / posture", checklists: ["mobility"], listen: "mobility" },
+        { time: "6:50-7:20", name: "Shower, grooming, dress", shower: true, checklists: ["grooming", "dress"], listen: "gettingReady" },
+        { time: "7:20-7:35", name: "Shake + breakfast + morning brief", type: "breakfast", listen: "brief", brief: true },
+        { time: "7:35-8:30", name: "Work block, then leave", type: "work", listen: "drive" },
       ],
     },
 
     fri: {
-      label: "Chest + Back (60 min total)", tonal: "Chest + Back",
-      tonalNote: "60 min total: pick shorter workouts or fewer sets of each",
-      breakfast: "scramble", leave: "8:30",
-      sameAs: "tue",   // same times as Tuesday
+      label: "Day 5 · Upper", tonal: "Upper", breakfast: "scramble", leave: "8:30",
+      steps: [
+        { time: "5:30-5:45", name: "Wake up + warm-up", checklists: ["wake", "warmup"], listen: "quiet" },
+        { time: "5:45-6:55", name: "Tonal: {tonal}", type: "tonal", listen: "training" },
+        { time: "6:55-7:10", name: "Mobility / posture", checklists: ["mobility"], listen: "mobility" },
+        { time: "7:10-7:40", name: "Shower + grooming", shower: true, checklists: ["grooming"], listen: "gettingReady" },
+        { time: "7:40-7:55", name: "Dress, hair, cologne", checklists: ["dress"], listen: "gettingReady" },
+        { time: "7:55-8:10", name: "Shake + breakfast + morning brief", type: "breakfast", listen: "brief", brief: true },
+        { time: "8:10-8:30", name: "Work block, then leave", type: "work", listen: "drive" },
+      ],
     },
 
     sat: {
-      label: "Practice morning · no Tonal", breakfast: "burrito",
+      label: "Day 6 · Lower + Abs C + Tempo run", tonal: "Lower + Abs C", breakfast: "burrito",
       steps: [
-        { time: "5:30-5:45", name: "Wake up, water", checklists: ["wake"], listen: "quiet" },
-        { time: "5:45-6:05", name: "Shake + light breakfast + morning brief", type: "breakfast", listen: "brief", brief: true },
-        { time: "6:05-6:10", name: "Grab practice bag + water, leave", listen: "drive" },
-        { time: "6:30-9:45", name: "Practice" },
-        { time: "10:05-10:35", name: "Home: shower, wash face, skincare", shower: true, checklists: ["grooming"], listen: "gettingReady" },
-        { time: "Afternoon", name: "Long work block (~3 hr) + free time", type: "work" },
+        { time: "5:30-5:45", name: "Wake up + warm-up", checklists: ["wake", "warmup"], listen: "quiet" },
+        { time: "5:45-6:35", name: "Tonal: {tonal}", type: "tonal", listen: "training" },
+        { time: "6:35-7:05", name: "2-mile run #2: tempo", type: "run", run: "tempo", listen: "training" },   // runs always come after Tonal
+        { time: "7:05-7:20", name: "Mobility / posture", checklists: ["mobility"], listen: "mobility" },
+        { time: "7:20-7:50", name: "Shower + grooming", shower: true, checklists: ["grooming"], listen: "gettingReady" },
+        { time: "7:50-8:05", name: "Shake + breakfast + morning brief", type: "breakfast", listen: "brief", brief: true },
+        { time: "8:05-11:05", name: "Long work block (~3 hr), then free time", type: "work" },
       ],
     },
 
     sun: {
-      label: "Shoulders + Arms + Core (90)", tonal: "Shoulders + Arms + Core", tonalNote: "Ultimate workouts",
-      breakfast: "pancakes",
+      label: "Day 7 · Full rest + check-in", breakfast: "pancakes",
       steps: [
-        { time: "6:00-6:15", name: "Wake up + warm-up", checklists: ["wake", "warmup"], listen: "quiet" },
-        { time: "6:15-7:45", name: "Tonal: {tonal}", details: "{tonalNote}", listen: "training" },
-        { time: "7:45-8:00", name: "Mobility / posture", checklists: ["mobility"], listen: "mobility" },
-        { time: "8:00-8:30", name: "Shower + grooming", shower: true, checklists: ["grooming"], listen: "gettingReady" },
-        { time: "8:30-9:00", name: "Protein pancakes + morning brief", type: "breakfast", listen: "brief", brief: true },
+        { time: "7:00-7:15", name: "Wake up, water", checklists: ["wake"], listen: "quiet" },
+        { time: "7:15-7:30", name: "Mobility / posture", checklists: ["mobility"], listen: "mobility" },
+        { time: "7:30-8:00", name: "Shower + grooming", shower: true, checklists: ["grooming"], listen: "gettingReady" },
+        { time: "8:00-8:30", name: "Protein pancakes + morning brief", type: "breakfast", listen: "brief", brief: true },
 
         // Sunday extras
         { time: "Sunday extra", name: "Sunday grooming", checklists: [{ items: [
@@ -130,8 +128,8 @@ window.ROUTINE = {
           "Fresh pillowcase",
           "Check razor blade (change every 5–7 shaves)",
         ] }] },
-        { time: "Sunday extra", name: "Progress check", type: "progress",   // weight / Strength Score / sleep form → Progress tab
-          details: "Bodyweight after the bathroom, before food or water.",
+        { time: "Sunday extra", name: "Sunday check-in", type: "progress",   // weight / Strength Score / deload counter → Progress tab
+          details: "Log body weight and Tonal Strength Score. Bodyweight after the bathroom, before food or water.",
           checklists: [{ items: ["Front + side photo (same light, same spot)"] }] },
         { time: "Sunday extra", name: "Meal prep", checklists: [{ items: [
           "8–10 breakfast burritos (freeze) OR a tray of egg muffins",
@@ -139,28 +137,109 @@ window.ROUTINE = {
         ] }] },
 
         { time: "13:00-16:00", name: "Work block", type: "work" },
-        { time: "16:10", name: "Leave for practice", listen: "drive" },
-        { time: "16:30-19:15", name: "Practice" },
       ],
     },
   },
 
-  /* ---------- TONIGHT: EACH NIGHT TYPE ---------- */
+  /* ---------- TRAINING: TONAL + RUNS ----------
+     Each Tonal step (type: "tonal") shows that day's workout below.
+     Block: sets, move, gear, reps, mode, assist; compound: true gets the
+     2-minute rest. A circuit has rounds and moves.
+     The deload counter runs Week 1 → 2 → 3 → 4 (deload) → 1, moving on
+     each Monday from cycleStart. Settings can correct the week.       */
+  training: {
+    cycleStart: "2026-12-21",   // the Monday Week 1 starts
+    cycleWeeks: 4,              // the last week of each cycle is the deload
+    deloadOff: ["Chains", "Eccentric", "Burnout"],
+    deloadBanner: "Deload week: drop 1 set per exercise. Chains, Eccentric and Burnout off.",
+    rest: { compound: "Rest 2 min", other: "Rest 60–90 s" },
+    equipment: "Smart Handles, Smart Bar, Rope, Flat Bench",
+    progression: [
+      "Start at the bottom of each rep range (8, 10 or 12).",
+      "When every set is clean at that count, add 1–2 reps the next week.",
+      "At the top of the range (10, 12 or 15), drop back to the bottom and add weight.",
+      "Rest 2 min on compound lifts, 60–90 s on isolation and ab sets.",
+      "Weeks 1–3 build. Week 4 is the deload: 1 set less per exercise, Chains, Eccentric and Burnout off.",
+    ],
+
+    workouts: {
+      mon: { title: "Push + Abs A", focus: "Chest, side delts & core", blocks: [
+        { sets: 4, move: "Standing Chest Press", gear: "Handles", reps: "8–10", mode: "Chains", assist: "Spotter", compound: true },
+        { sets: 4, move: "Standing Lateral Raise", gear: "Handles", reps: "12–15", mode: "Smart Flex", assist: "Burnout" },
+        { sets: 3, move: "Low-to-High Chest Fly", gear: "Handles", reps: "12–15", mode: "Smart Flex", assist: "Burnout" },
+        { sets: 3, move: "Overhead Triceps Extension", gear: "Rope", reps: "10–12", mode: "Eccentric", assist: "Spotter" },
+        { sets: 3, move: "Triceps Pushdown", gear: "Rope", reps: "12–15", mode: "Smart Flex", assist: "Burnout" },
+        { rounds: 3, circuit: "Ab circuit", moves: [
+          { move: "Kneeling Cable Crunch", gear: "Rope", reps: "12–15", mode: "Smart Flex" },
+          { move: "Pullover Crunch", gear: "Handles", reps: "10–12", mode: "Standard" },
+          { move: "Plank with Reach", gear: "Bodyweight", reps: "30 sec" },
+        ] },
+      ] },
+
+      tue: { title: "Pull", focus: "Lat width & rear delts", blocks: [
+        { sets: 4, move: "Seated Lat Pulldown", gear: "Bar", reps: "8–10", mode: "Eccentric", assist: "Spotter", compound: true },
+        { sets: 4, move: "Straight-Arm Pulldown", gear: "Bar", reps: "12–15", mode: "Smart Flex", assist: "Burnout" },
+        { sets: 3, move: "High Face Pull", gear: "Rope", reps: "15", mode: "Smart Flex", assist: "Burnout" },
+        { sets: 3, move: "Single-Arm Bent-Over Row", gear: "Handles", reps: "10/side", mode: "Smart Flex", assist: "Spotter", compound: true },
+        { sets: 3, move: "Rope Hammer Curl", gear: "Rope", reps: "10–12", mode: "Eccentric", assist: "Burnout" },
+      ] },
+
+      wed: { title: "Legs", focus: "Quads, hamstrings & glutes", blocks: [
+        { sets: 4, move: "Front Squat", gear: "Bar", reps: "8–10", mode: "Chains", assist: "Spotter", compound: true },
+        { sets: 4, move: "RDL", gear: "Bar", reps: "8–10", mode: "Eccentric", assist: "Spotter", compound: true },
+        { sets: 3, move: "Bulgarian Split Squat", gear: "Handles", reps: "10/side", mode: "Smart Flex", assist: "Spotter", compound: true },
+        { sets: 3, move: "Standing Calf Raise", gear: "Bar or Handles", reps: "15–20", mode: "Smart Flex", assist: "Burnout" },
+      ] },
+
+      thu: { title: "Abs B", focus: "Obliques & core", blocks: [
+        { rounds: 3, circuit: "Oblique & core circuit", moves: [
+          { move: "Half-Kneeling Chop", gear: "Rope", reps: "10–12/side", mode: "Smart Flex" },
+          { move: "Standing Pallof Press", gear: "Handles", reps: "12/side", mode: "Smart Flex" },
+          { move: "Lateral Bridge", gear: "Bodyweight", reps: "30 sec/side" },
+        ] },
+      ] },
+
+      fri: { title: "Upper", focus: "V-taper width, thickness & chest balance", blocks: [
+        { sets: 4, move: "Seated Overhead Press", gear: "Bar", reps: "8–10", mode: "Chains", assist: "Spotter", compound: true },
+        { sets: 4, move: "Bench Press", gear: "Bar or Handles", reps: "8–10", mode: "Chains", assist: "Spotter", compound: true },
+        { sets: 4, move: "Bent-Over Barbell Row", gear: "Bar", reps: "8–10", mode: "Smart Flex", assist: "Spotter", compound: true },
+        { sets: 4, move: "Leaning Single-Arm Lateral Raise", gear: "Handles · custom move", reps: "12–15/side", mode: "Smart Flex", assist: "Burnout" },
+        { sets: 3, move: "Neutral-Grip Lat Pulldown", gear: "Handles", reps: "10–12", mode: "Eccentric", assist: "Spotter", compound: true },
+        { sets: 3, move: "Bicep Curl", gear: "Handles", reps: "10–12", mode: "Smart Flex", assist: "Burnout" },
+      ] },
+
+      sat: { title: "Lower + Abs C", focus: "Then the tempo run", blocks: [
+        { sets: 3, move: "Sumo Deadlift", gear: "Bar", reps: "8–10", mode: "Chains", assist: "Spotter", compound: true },
+        { sets: 3, move: "Resisted Step Up or Split Squat", gear: "Handles", reps: "10/side", mode: "Smart Flex", assist: "Spotter", compound: true },
+        { sets: 3, move: "Pull-Through", gear: "Rope", reps: "12–15", mode: "Smart Flex", assist: "Burnout" },
+        { rounds: 3, circuit: "Ab circuit", moves: [
+          { move: "Kneeling Cable Crunch", gear: "Rope", reps: "12–15", mode: "Smart Flex" },
+          { move: "Bench Reverse Crunch", gear: "Bodyweight", reps: "30–40 sec" },
+          { move: "Supine Arms C-Curve", gear: "Bodyweight", reps: "30 sec" },
+        ] },
+      ] },
+    },
+
+    // The two weekly 2-mile runs. Each run step logs finish time, pace per mile and RPE.
+    runs: {
+      steady: { label: "Steady", title: "Run #1 · steady", how: "Steady, conversational Zone 2 pace.", miles: 2 },
+      tempo:  { label: "Tempo",  title: "Run #2 · tempo",  how: "Tempo: a faster pace you can hold for 2 miles.", miles: 2 },
+    },
+  },
+
+  /* ---------- TONIGHT: EACH NIGHT TYPE ----------
+     Lights out 9:00 every night.                                          */
   tonight: {
     // All-day reminders shown at the top of Tonight.
     reminders: ["Last caffeine by 2 PM", "Taper water after 7:30 PM", "Room cool and dark (65–68°F)"],
 
-    // Which night plan each day gets.
-    byDay: { mon: "regular", tue: "practice", wed: "practice", thu: "regular", fri: "regular", sat: "regular", sun: "sunday" },
+    // Which night plan each day gets. Practice is off: when it's back,
+    // set practice nights to "practice" again.
+    byDay: { mon: "regular", tue: "regular", wed: "regular", thu: "regular", fri: "regular", sat: "regular", sun: "sunday" },
 
     // Added to the top of the night-before checklist on these nights.
-    extrasByNight: {
-      tue: ["Alarm 5:45"],
-      wed: ["Alarm 5:45"],
-      fri: ["Pack practice bag", "Alarm 5:30 (Sat practice 6:30 AM, leave 6:10)"],
-      sat: ["Lay out everything, tomorrow is the 90-min day", "Alarm 6:00"],
-      sun: ["Alarm 5:00"],
-    },
+    // ("Alarm set" already shows tomorrow's wake-up time.)
+    extrasByNight: {},
 
     nights: {
       regular: {
@@ -181,6 +260,7 @@ window.ROUTINE = {
         ],
       },
 
+      // Not used while practices are off.
       practice: {
         label: "Practice night", lightsOut: "22:15",
         steps: [
@@ -200,16 +280,15 @@ window.ROUTINE = {
       },
 
       sunday: {
-        label: "Sunday night", lightsOut: "21:15",
+        label: "Sunday night", lightsOut: "21:00",
         steps: [
-          { time: "19:35", name: "Home from practice" },
-          { time: "19:35-20:05", name: "Dinner" },
-          { time: "20:05-20:35", name: "Shower, skincare, teeth", shower: true,
-            checklists: [{ items: ["Shower (wash face)"] }, "skincare"] },
-          { time: "20:35-20:50", name: "Shut-down + night-before checklist",
+          { time: "18:00-18:30", name: "Dinner" },
+          { time: "20:05-20:20", name: "Shut-down + night-before checklist",
             checklists: ["shutdown", "nightBefore"], listen: "nightly", brief: true },
-          { time: "20:50-21:15", name: "Read", details: "Phone away", listen: "phoneAway" },
-          { time: "21:15", name: "Lights out", listen: "phoneAway" },
+          { time: "20:20-20:45", name: "Shower, skincare, teeth", shower: true,
+            checklists: [{ items: ["Shower (wash face)"] }, "skincare"] },
+          { time: "20:45-21:00", name: "Read", details: "Phone away", listen: "phoneAway" },
+          { time: "21:00", name: "Lights out", listen: "phoneAway" },
         ],
       },
     },
@@ -220,7 +299,7 @@ window.ROUTINE = {
     wake: { title: "Wake up", items: [
       "16–20 oz water",
       "2–3 min daylight",
-      "Workout clothes",
+      { text: "Workout clothes", tonalOnly: true },
       "No phone",
     ] },
     warmup: { title: "Warm-up", items: [
@@ -268,7 +347,7 @@ window.ROUTINE = {
       "Set out shaker + Seeq + creatine",
       { text: "Queue tomorrow's Tonal workout", type: "tonal" },  // shows tomorrow's workout
       "Phone charging outside bedroom",
-      "Alarm set",
+      { text: "Alarm set", type: "alarm" },                        // shows tomorrow's wake-up time
     ] },
     skincare: { title: "Skincare + teeth", items: [
       "Cleanser",
@@ -329,17 +408,12 @@ window.ROUTINE = {
      Each shower shows "Hair: ..." in its checklist. Set any day to
      "both", "shampoo" or "conditioner".
      Rule used: shampoo once a day, in the shower after the sweatiest
-     session; the other shower that day is conditioner only. */
+     session; the other shower that day is conditioner only. With no
+     practices, that's the morning shower after Tonal every day. */
   hair: {
     labels: { both: "Shampoo + conditioner", shampoo: "Shampoo only", conditioner: "Conditioner only" },
-    morning: { mon: "both",        tue: "conditioner", wed: "conditioner", thu: "both",        fri: "both",        sat: "both",        sun: "conditioner" },
-    night:   { mon: "conditioner", tue: "both",        wed: "both",        thu: "conditioner", fri: "conditioner", sat: "conditioner", sun: "both" },
-  },
-
-  /* ---------- EASY WEEK ---------- */
-  easyWeek: {
-    everyNthWeek: 7,
-    banner: "Easy week: half the sets or ~30% less weight, easy-pace runs, full mobility.",
+    morning: { mon: "both",        tue: "both",        wed: "both",        thu: "both",        fri: "both",        sat: "both",        sun: "both" },
+    night:   { mon: "conditioner", tue: "conditioner", wed: "conditioner", thu: "conditioner", fri: "conditioner", sat: "conditioner", sun: "conditioner" },
   },
 
   /* ---------- GROCERIES TAB ---------- */
