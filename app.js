@@ -895,7 +895,7 @@
     return `<div class="panel">
       <h2>Backup</h2>
       <p>On this phone: ${plural(runs, "run")} and ${plural(checkins, "Sunday check-in")}. ${esc(lastText)}</p>
-      <p>Save a backup now and then (Sunday after the check-in is a good time) to Files, iCloud Drive or a message to yourself. If the app or your phone gets wiped, restore it here.</p>
+      <p>Save a backup now and then (Sunday after the check-in is a good time). On a phone it opens the share sheet (Save to Files); on a computer it goes to Downloads. Restore it here, or on another device to move your logs over.</p>
       ${ui.backupMsg ? `<p class="backup-msg" role="status">${esc(ui.backupMsg)}</p>` : ""}
       <div class="row-actions backup-actions">
         <button class="btn" data-act="backup">Save a backup</button>
@@ -913,7 +913,10 @@
     const name = `morning-backup-${ymd(now)}.json`;
     const file = new File([JSON.stringify(data, null, 2)], name, { type: "application/json" });
     let shared = false;
-    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    // Phones get the share sheet (Save to Files). Computers download to Downloads:
+    // the Mac share menu has no "save as a file" option.
+    const touchPhone = window.matchMedia("(pointer: coarse)").matches;
+    if (touchPhone && navigator.canShare && navigator.canShare({ files: [file] })) {
       try {
         await navigator.share({ files: [file], title: "Morning app backup" });   // iPhone: Save to Files, AirDrop, Messages…
         shared = true;
