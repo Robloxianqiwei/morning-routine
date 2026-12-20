@@ -25,7 +25,7 @@ The app has to be on an `https://` address for iPhone to install it with offline
 2. Upload the folder to your host again.
 3. Open the app while online. It picks up the new version on that open; nothing to reinstall.
 
-Your checkmarks, Progress log (Sunday check-ins and runs), and settings live only on the phone. Deleting the home-screen app deletes them.
+Your checkmarks, Progress log (Sunday check-ins and runs), and settings live only on the phone. Deleting the home-screen app deletes them, so use **Settings → Backup → Save a backup** now and then (on iPhone it opens the share sheet: Save to Files, AirDrop or Messages). **Restore from a backup** adds a saved file back; where the phone and the backup have the same day, the backup's numbers win.
 
 ## Training tracker
 

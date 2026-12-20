@@ -249,7 +249,7 @@
 
   /* ---------------- UI state ---------------- */
 
-  const ui = { tab: "today", listOpen: { today: false, tonight: false }, animating: false, lastDateKey: null };
+  const ui = { tab: "today", listOpen: { today: false, tonight: false }, animating: false, lastDateKey: null, backupMsg: "" };
 
   /* =====================================================================
      STEP SCREENS (Today + Tonight)
@@ -871,13 +871,94 @@
           <p>${esc(cyText)}</p>
           <p>It moves up by itself every Monday. Missed time or off track? Tap the week you're really on this week.</p>
           <div class="seg four" role="group" aria-label="This week is">${weekButtons}</div>
-          ${s.cycleStart ? `<div class="row-actions"><button class="btn ghost small" data-act="reset-week">Back to the plan's dates (Week 1 = ${esc(shortDate(parseYMD(T.cycleStart)))})</button></div>` : ""}
+          ${s.cycleStart ? `<div class="row-actions"><button class="btn ghost small" data-act="reset-week">Reset to plan dates</button></div>` : ""}
         </div>` : ""}
+
+        ${backupPanelHTML()}
 
         <p class="fine">Everything is saved on this phone only. Today and Tonight reset each new day.
         To change steps, times, meals, workouts, audio, or lists, edit <b>config.js</b>.</p>
       </div>
     </section>`;
+  }
+
+  /* ---------- backup: runs, Sunday check-ins and settings in one file ---------- */
+
+  const BACKUP_APP = "morning-routine";
+  const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+  function backupPanelHTML() {
+    const runs = store.get("runs", []).length;
+    const checkins = store.get("progress", []).length;
+    const last = store.get("lastBackup", "");
+    const lastText = last ? `Last backup: ${longDate(new Date(last))}.` : "No backup yet.";
+    return `<div class="panel">
+      <h2>Backup</h2>
+      <p>On this phone: ${plural(runs, "run")} and ${plural(checkins, "Sunday check-in")}. ${esc(lastText)}</p>
+      <p>Save a backup now and then (Sunday after the check-in is a good time) to Files, iCloud Drive or a message to yourself. If the app or your phone gets wiped, restore it here.</p>
+      ${ui.backupMsg ? `<p class="backup-msg" role="status">${esc(ui.backupMsg)}</p>` : ""}
+      <div class="row-actions backup-actions">
+        <button class="btn" data-act="backup">Save a backup</button>
+        <label class="btn ghost file-btn">Restore from a backup<input type="file" name="restore" accept="application/json,.json"></label>
+      </div>
+    </div>`;
+  }
+
+  async function saveBackup() {
+    const now = new Date();
+    const data = {
+      app: BACKUP_APP, version: 1, saved: now.toISOString(),
+      runs: store.get("runs", []), progress: store.get("progress", []), settings: store.get("settings", {}),
+    };
+    const name = `morning-backup-${ymd(now)}.json`;
+    const file = new File([JSON.stringify(data, null, 2)], name, { type: "application/json" });
+    let shared = false;
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], title: "Morning app backup" });   // iPhone: Save to Files, AirDrop, Messages…
+        shared = true;
+      } catch (err) {
+        if (err && err.name === "AbortError") return;   // closed the share sheet: nothing saved
+      }
+    }
+    if (!shared) {
+      const url = URL.createObjectURL(file);
+      const a = document.createElement("a");
+      a.href = url; a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+    }
+    store.set("lastBackup", now.toISOString());
+    ui.backupMsg = `Backup made: ${name}.`;
+    render({ keepScroll: true });
+  }
+
+  async function restoreBackup(input) {
+    const file = input.files && input.files[0];
+    input.value = "";
+    if (!file) return;
+    let data;
+    try { data = JSON.parse(await file.text()); } catch { data = null; }
+    if (!data || data.app !== BACKUP_APP || !Array.isArray(data.runs) || !Array.isArray(data.progress)) {
+      window.alert("That file isn't a Morning app backup. Pick a file named morning-backup-….json.");
+      return;
+    }
+    const from = data.saved ? ` from ${longDate(new Date(data.saved))}` : "";
+    const ok = window.confirm(`Restore the backup${from}? It has ${plural(data.runs.length, "run")} and ${plural(data.progress.length, "Sunday check-in")}.\n\n`
+      + "They're added to what's on this phone. Where both have the same day, the backup's numbers win.");
+    if (!ok) return;
+
+    // Merge: keep everything on the phone, backup wins on the same date (and run type).
+    const runs = new Map(store.get("runs", []).map((r) => [`${r.date}|${r.kind}`, r]));
+    data.runs.filter((r) => r && r.date && r.kind).forEach((r) => runs.set(`${r.date}|${r.kind}`, r));
+    const progress = new Map(store.get("progress", []).map((e) => [e.date, e]));
+    data.progress.filter((e) => e && e.date).forEach((e) => progress.set(e.date, e));
+    store.set("runs", [...runs.values()]);
+    store.set("progress", [...progress.values()]);
+    if (data.settings && typeof data.settings === "object") store.set("settings", { ...settings(), ...data.settings });
+
+    ui.backupMsg = `Restored${from}: ${plural(data.runs.length, "run")} and ${plural(data.progress.length, "check-in")}.`;
+    render({ keepScroll: true });
   }
 
   /* =====================================================================
@@ -956,6 +1037,7 @@
         break;
       }
       case "reset-week": saveSetting("cycleStart", ""); render({ keepScroll: true }); break;
+      case "backup": saveBackup(); break;
       case "del-entry":
         if (window.confirm(`Delete the entry for ${longDate(parseYMD(b.dataset.date))}? This can't be undone.`)) {
           store.set("progress", store.get("progress", []).filter((x) => x.date !== b.dataset.date));
@@ -993,6 +1075,7 @@
 
   // Picking a run on the Progress tab loads that run's saved numbers for the date.
   view.addEventListener("change", (e) => {
+    if (e.target.name === "restore") { restoreBackup(e.target); return; }
     const form = e.target.closest('form[data-form="run"][data-where="tab"]');
     if (!form || (e.target.name !== "kind" && e.target.name !== "date")) return;
     const f = new FormData(form);
@@ -1005,6 +1088,7 @@
     const t = e.target.closest(".tab");
     if (!t || ui.animating) return;
     ui.tab = t.dataset.tab;
+    ui.backupMsg = "";
     ui.listOpen.today = ui.listOpen.tonight = false;
     render();
   });
